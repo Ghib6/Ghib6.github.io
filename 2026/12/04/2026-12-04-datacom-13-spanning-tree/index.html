@@ -1,0 +1,1084 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数通13：二层防环 | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="讲清STP角色选举、RSTP快速收敛和MSTP多实例，逐题解析三角与菱形拓扑，并完成双上联双网关实验。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数通13：二层防环">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/04/2026-12-04-datacom-13-spanning-tree/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="讲清STP角色选举、RSTP快速收敛和MSTP多实例，逐题解析三角与菱形拓扑，并完成双上联双网关实验。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png">
+<meta property="article:published_time" content="2026-12-04T11:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-04T11:00:00.000Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="MSTP">
+<meta property="article:tag" content="RSTP">
+<meta property="article:tag" content="STP">
+<meta property="article:tag" content="网络实验">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "数通13：二层防环",
+  "url": "https://www.ghib6.com/2026/12/04/2026-12-04-datacom-13-spanning-tree/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png",
+  "datePublished": "2026-12-04T11:00:00.000Z",
+  "dateModified": "2026-12-04T11:00:00.000Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/04/2026-12-04-datacom-13-spanning-tree/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数通13：二层防环',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">35</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">109</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">数通13：二层防环</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">数通13：二层防环</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-04T11:00:00.000Z" title="发表于 2026-12-04 11:00:00">2026-12-04</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-04T11:00:00.000Z" title="更新于 2026-12-04 11:00:00">2026-12-04</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E5%9F%BA%E7%A1%80/">数通基础</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">8.8k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>30分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/04/2026-12-04-datacom-13-spanning-tree/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-04 11:00:00&quot;}" hidden></div><p>为了避免一根线断了就断网，我们会给交换机增加备用链路。但以太网的冗余链路如果直接形成环路，广播和未知单播就可能反复绕行。生成树要做的事，是保留物理冗余，同时让当前的二层转发路径没有环路。</p>
+<p>这一篇先看STP怎样选根、选端口，再看RSTP怎样加快收敛，最后用MSTP让不同VLAN使用不同的上联，并完成正常、断链和恢复三个阶段的验证。</p>
+<div class="note info simple"><p>说明：本文给出配置与预期，没有把未运行的eNSP实验写成实测结果。选举题按图中BID和等开销条件推导；综合实验补充的PC地址、域名及开销参数会明确说明。设备型号影响命令、实例数量和保护功能，操作前应核对镜像支持。</p>
+</div>
+
+<span id="more"></span>
+
+<h2 id="技术背景"><a href="#技术背景" class="headerlink" title="技术背景"></a>技术背景</h2><h3 id="冗余为什么会变成环路"><a href="#冗余为什么会变成环路" class="headerlink" title="冗余为什么会变成环路"></a>冗余为什么会变成环路</h3><p>环路可以来自有意部署的备份链路，也可以来自施工误接。交换机收到广播后向其他允许端口泛洪，帧绕环回来又会继续被转发，以太网帧也没有供交换机逐跳扣减的IP TTL。结果是链路带宽和设备资源被大量消耗。</p>
+<p>同一个源MAC又可能从不同端口出现，MAC地址表的位置不断变化，形成地址漂移或震荡。广播风暴和MAC震荡会进一步影响正常业务，严重时造成中断。</p>
+<p>防环的目标不是把所有备用线都拆掉，而是在可靠性和无环转发之间取得配合。常见技术包括STP&#x2F;RSTP&#x2F;MSTP、Smart Link、链路聚合、iStack堆叠和RRPP等。链路聚合也必须正确组成逻辑链路，不能把任意两条连接都当成已经消除了环路。</p>
+<h3 id="三种生成树解决什么问题"><a href="#三种生成树解决什么问题" class="headerlink" title="三种生成树解决什么问题"></a>三种生成树解决什么问题</h3><p>STP通过BPDU交换拓扑信息，选出不转发用户数据的端口；活动路径失效后重新计算，允许备用路径承担转发。RSTP在此基础上改进角色、状态、报文处理和协商，加快收敛。MSTP再将VLAN映射到不同实例，让不同VLAN组使用不同的树。</p>
+<p>STP、RSTP和MSTP分别源于IEEE 802.1D、802.1w、802.1s的历史标准体系。学习这些名称有助于理解协议演进，不要据此把所有快速切换都理解成固定的毫秒数。</p>
+<h2 id="生成树协议STP"><a href="#生成树协议STP" class="headerlink" title="生成树协议STP"></a>生成树协议STP</h2><h3 id="设备角色与端口角色"><a href="#设备角色与端口角色" class="headerlink" title="设备角色与端口角色"></a>设备角色与端口角色</h3><p>一个连通的STP生成树范围内选出一个根桥RB。非根交换机选择去往根桥的最优端口作为根端口RP；根桥没有根端口。每个共享网段选出一个指定端口DP，负责向该网段提供最优根路径信息。其余不能承担转发的冗余端口保持阻塞。</p>
+<p>“根桥所有端口都是指定端口”适用于正常参与这棵树计算的端口，不包括管理关闭、链路Down或特殊保护阻断等情况。根桥备份也是通过优先级预先安排的候选，不是独立运行另一棵备用STP树。</p>
+<p>角色回答“端口在树里做什么”，状态回答“现在能否转发和学习”。刚选成RP或DP，不代表它在这一刻已经进入Forwarding。</p>
+<h3 id="BID、PID、Cost和RPC"><a href="#BID、PID、Cost和RPC" class="headerlink" title="BID、PID、Cost和RPC"></a>BID、PID、Cost和RPC</h3><p style="text-align: center;"><small>表 1 STP选举参数</small></p>
+
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>组成或含义</th>
+<th>常见配置范围与比较原则</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BID</td>
+<td>桥标识，包含优先级字段与48位桥MAC</td>
+<td>先比优先级，再比MAC，数值小者优先</td>
+</tr>
+<tr>
+<td>桥优先级</td>
+<td>管理员影响根桥选举的参数</td>
+<td>0～61440，步长4096，常见缺省32768</td>
+</tr>
+<tr>
+<td>PID</td>
+<td>16位端口标识，高4位优先级编码、低12位端口号</td>
+<td>常以128.1这类形式显示；配置优先级0～240、步长16、缺省128</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>本地端口的路径开销</td>
+<td>与带宽、工作模式、开销计算标准及手工配置有关</td>
+</tr>
+<tr>
+<td>RPC</td>
+<td>到根桥的累计路径开销</td>
+<td>收到的RPC加本地接收端口Cost，根桥为0</td>
+</tr>
+</tbody></table>
+<p>优先级字段在扩展系统ID形式下还包含实例相关部分，不能把显示的整个数值随意当成可逐1调整的管理优先级。PID显示中的128也不表示高4位能直接存下十进制128，它是对应的配置表示方式。</p>
+<p>假设每条接收端口Cost都是20000，SW3直达根桥的RPC就是20000，经SW2再到根桥则是40000，所以直达路径更优。比较根端口时，应比较“收到的信息加本地端口开销”后的候选路径，不能只看对端报文里的RPC而忽略本地接口。</p>
+<h3 id="BPDU字段与定时器"><a href="#BPDU字段与定时器" class="headerlink" title="BPDU字段与定时器"></a>BPDU字段与定时器</h3><p>BPDU是交换机协商生成树的报文，不是普通业务数据。STP配置BPDU的类型为0x00，TCN BPDU类型为0x80，用于通知拓扑变化。下面列出配置BPDU字段；TCN不携带整套配置字段。</p>
+<p style="text-align: center;"><small>表 2 STP配置BPDU字段</small></p>
+
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>长度</th>
+<th>读图重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Protocol ID</td>
+<td>2字节</td>
+<td>生成树协议标识，避免与Port ID混淆</td>
+</tr>
+<tr>
+<td>Protocol Version ID</td>
+<td>1字节</td>
+<td>STP版本为0</td>
+</tr>
+<tr>
+<td>BPDU Type</td>
+<td>1字节</td>
+<td>配置BPDU为0x00</td>
+</tr>
+<tr>
+<td>Flags</td>
+<td>1字节</td>
+<td>包含拓扑变化等标志</td>
+</tr>
+<tr>
+<td>Root ID</td>
+<td>8字节</td>
+<td>发送者认为的根桥</td>
+</tr>
+<tr>
+<td>Root Path Cost</td>
+<td>4字节</td>
+<td>发送者通往根桥的累计开销</td>
+</tr>
+<tr>
+<td>Bridge ID</td>
+<td>8字节</td>
+<td>发送该BPDU的桥标识</td>
+</tr>
+<tr>
+<td>Port ID</td>
+<td>2字节</td>
+<td>发送端口标识</td>
+</tr>
+<tr>
+<td>Message Age</td>
+<td>2字节</td>
+<td>根信息传播的年龄信息</td>
+</tr>
+<tr>
+<td>Max Age</td>
+<td>2字节</td>
+<td>常见缺省20秒，用于判断信息过期</td>
+</tr>
+<tr>
+<td>Hello Time</td>
+<td>2字节</td>
+<td>常见缺省2秒，BPDU发送间隔</td>
+</tr>
+<tr>
+<td>Forward Delay</td>
+<td>2字节</td>
+<td>常见缺省15秒，侦听和学习阶段的等待时间</td>
+</tr>
+</tbody></table>
+<p>Max Age超时表示保存的生成树信息需要失效处理，不等于物理接口一定Down；物理断链可以直接触发链路事件，不必一律等待20秒。传统STP的30秒来自Listening和Learning各15秒，部分间接故障还需等待信息老化，因此常见收敛讨论为30～50秒，不能当成所有故障的精确实测值。</p>
+<h3 id="按什么顺序选举"><a href="#按什么顺序选举" class="headerlink" title="按什么顺序选举"></a>按什么顺序选举</h3><p>先选RB，再在非根桥选RP，再给每个网段选DP，最后让其他冗余端口阻塞。相同根信息下，比较顺序如下。</p>
+<ol>
+<li><strong>选根桥：</strong> BID较小者优先。先比较桥优先级，才比较MAC；更优根出现后可以重新选举，根身份不是先到先得。</li>
+<li><strong>选根端口：</strong> 候选总路径开销较小者优先；相同则比较发送桥BID、发送端口PID，最后比较本地接收端口PID。完整比较还必须先确认Root ID，不能在不同根信息间直接从RPC开始。</li>
+<li><strong>选指定端口：</strong> 同一网段上比较谁提供更优根路径；依次比较Root ID、RPC、发送桥BID、发送端口PID。</li>
+<li><strong>确定阻塞端口：</strong> 不承担RP或DP的冗余端口不转发业务，从而在逻辑上断开环路。</li>
+</ol>
+<p>例如SW1桥优先级4096，SW2、SW3都是32768时，SW1优先成为根；SW2、SW3直连根的端口作为RP。在两者横向链路上，若RPC相等，再比较SW2、SW3的BID，BID较小的一侧为DP，另一侧阻塞。</p>
+<h3 id="五种端口状态"><a href="#五种端口状态" class="headerlink" title="五种端口状态"></a>五种端口状态</h3><p style="text-align: center;"><small>表 3 STP端口状态</small></p>
+
+<table>
+<thead>
+<tr>
+<th>状态</th>
+<th>业务帧转发</th>
+<th>MAC学习</th>
+<th>BPDU与用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Disabled</td>
+<td>否</td>
+<td>否</td>
+<td>不参与正常协议收发，如接口Down</td>
+</tr>
+<tr>
+<td>Blocking</td>
+<td>否</td>
+<td>否</td>
+<td>接收并处理相关BPDU，避免形成业务环路</td>
+</tr>
+<tr>
+<td>Listening</td>
+<td>否</td>
+<td>否</td>
+<td>参与BPDU计算，等待拓扑稳定</td>
+</tr>
+<tr>
+<td>Learning</td>
+<td>否</td>
+<td>是</td>
+<td>从到达的业务帧学习源MAC，尚不转发业务</td>
+</tr>
+<tr>
+<td>Forwarding</td>
+<td>是</td>
+<td>是</td>
+<td>正常业务转发，同时处理BPDU</td>
+</tr>
+</tbody></table>
+<p>普通STP转发端口需要经历Listening、Learning后进入Forwarding；冗余端口可以继续停留在Blocking。拓扑变化时，端口也可能回到更早状态，接口Down则进入禁用状态。不能认为端口状态只会单向上升。</p>
+<h3 id="三角形选举题"><a href="#三角形选举题" class="headerlink" title="三角形选举题"></a>三角形选举题</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-triangle.png" alt="三个相同桥优先级交换机的三角形选举拓扑"></p>
+<p style="text-align: center;"><small>图 1 三角形STP角色识别</small></p>
+
+<p>图1三台桥优先级都是4096，MAC末尾依次0001、0002、0003，SW1的BID最小，因此SW1是根桥。假设所有链路接收端口Cost为20000，SW2、SW3直达SW1均优于经对方绕行。</p>
+<p style="text-align: center;"><small>表 4 三角形端口角色答案</small></p>
+
+<table>
+<thead>
+<tr>
+<th>交换机</th>
+<th>端口</th>
+<th>角色</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SW1</td>
+<td>GE0&#x2F;0&#x2F;0、GE0&#x2F;0&#x2F;1</td>
+<td>DP</td>
+<td>根桥向两条链路提供最优根信息</td>
+</tr>
+<tr>
+<td>SW2</td>
+<td>GE0&#x2F;0&#x2F;1</td>
+<td>RP</td>
+<td>直达SW1，RPC20000</td>
+</tr>
+<tr>
+<td>SW2</td>
+<td>GE0&#x2F;0&#x2F;2</td>
+<td>DP</td>
+<td>横向链路RPC相同，SW2的BID小于SW3</td>
+</tr>
+<tr>
+<td>SW3</td>
+<td>GE0&#x2F;0&#x2F;1</td>
+<td>RP</td>
+<td>直达SW1，RPC20000</td>
+</tr>
+<tr>
+<td>SW3</td>
+<td>GE0&#x2F;0&#x2F;2</td>
+<td>阻塞</td>
+<td>在横向链路未成为DP，也不是RP</td>
+</tr>
+</tbody></table>
+<p>判断时先写出根和RPC，再比较横向链路，不能凭图形左右决定谁阻塞。图中的GE0&#x2F;0&#x2F;0是题设标识；在没有该端口的eNSP交换机上复现时，应重新列出真实端口对应关系。</p>
+<h3 id="菱形选举题"><a href="#菱形选举题" class="headerlink" title="菱形选举题"></a>菱形选举题</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-diamond.png" alt="四台相同桥优先级交换机组成的菱形拓扑"></p>
+<p style="text-align: center;"><small>图 2 菱形STP角色识别</small></p>
+
+<p>图2仍假定各端口Cost相同。SW1的BID最小，是根桥。SW2和SW3各有一条直达根路径，RPC均为20000；SW4经SW2或SW3到根都是40000，需要继续比较上游发送桥BID。SW2的MAC末尾0002小于SW3的0003，所以SW4选择面向SW2的GE0&#x2F;0&#x2F;1作为RP。</p>
+<p style="text-align: center;"><small>表 5 菱形端口角色答案</small></p>
+
+<table>
+<thead>
+<tr>
+<th>交换机</th>
+<th>端口</th>
+<th>角色</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SW1</td>
+<td>GE0&#x2F;0&#x2F;0、GE0&#x2F;0&#x2F;1</td>
+<td>DP</td>
+</tr>
+<tr>
+<td>SW2</td>
+<td>GE0&#x2F;0&#x2F;1</td>
+<td>RP</td>
+</tr>
+<tr>
+<td>SW2</td>
+<td>GE0&#x2F;0&#x2F;2</td>
+<td>DP</td>
+</tr>
+<tr>
+<td>SW3</td>
+<td>GE0&#x2F;0&#x2F;2</td>
+<td>RP</td>
+</tr>
+<tr>
+<td>SW3</td>
+<td>GE0&#x2F;0&#x2F;1</td>
+<td>DP</td>
+</tr>
+<tr>
+<td>SW4</td>
+<td>GE0&#x2F;0&#x2F;1</td>
+<td>RP</td>
+</tr>
+<tr>
+<td>SW4</td>
+<td>GE0&#x2F;0&#x2F;2</td>
+<td>阻塞</td>
+</tr>
+</tbody></table>
+<p>SW3到根RPC20000，比SW4的40000小，因此SW3与SW4之间由SW3端担任DP，SW4端阻塞。这一步用的是路径开销，而不是直接拿SW3、SW4的MAC比较。两道题若改变链路Cost，答案可能随之改变，应按相同顺序重新计算。</p>
+<h2 id="快速生成树协议RSTP"><a href="#快速生成树协议RSTP" class="headerlink" title="快速生成树协议RSTP"></a>快速生成树协议RSTP</h2><h3 id="STP为什么收敛慢"><a href="#STP为什么收敛慢" class="headerlink" title="STP为什么收敛慢"></a>STP为什么收敛慢</h3><p>传统STP较依赖定时器等待；稳定拓扑中的配置BPDU信息由根桥发起，经其他桥处理向外传播。拓扑频繁变化时，等待会影响用户连接。RSTP保留选树逻辑，并从角色、状态、Flags、BPDU处理、快速协商和保护功能六个方面改进，且可与STP互通；互通链路不能一律获得纯RSTP的快速行为。</p>
+<h3 id="Alternate、Backup和边缘端口"><a href="#Alternate、Backup和边缘端口" class="headerlink" title="Alternate、Backup和边缘端口"></a>Alternate、Backup和边缘端口</h3><p>Alternate收到其他桥的更优BPDU而保持丢弃，为根路径提供替代方向；在原RP失效并满足协议条件时，可以接替RP并快速转发。它不是根桥备份设备。</p>
+<p>Backup因同一桥在共享网段上收到自身发出的BPDU而保持丢弃，是指定端口的备份。典型情景是一台交换机两个端口接到同一个共享网段，不是任意两条独立点到点上联都叫Backup。Alternate和Backup也不能跳过防环条件无条件立即转发。</p>
+<p>边缘端口通常直连终端，可快速进入Forwarding。它是一种端口属性，不是与RP、DP完全平行的选举角色；边缘端口通常仍有指定角色。收到BPDU后若无相应保护，可能失去操作边缘属性并参与正常计算。不能把交换机互联口设成边缘口来人为缩短等待。</p>
+<h3 id="端口状态缩减为三种"><a href="#端口状态缩减为三种" class="headerlink" title="端口状态缩减为三种"></a>端口状态缩减为三种</h3><p style="text-align: center;"><small>表 6 STP与RSTP状态对照</small></p>
+
+<table>
+<thead>
+<tr>
+<th>STP状态</th>
+<th>RSTP状态</th>
+<th>学习MAC</th>
+<th>转发业务</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Forwarding</td>
+<td>Forwarding</td>
+<td>是</td>
+<td>是</td>
+<td>正常RP、DP及边缘口转发</td>
+</tr>
+<tr>
+<td>Learning</td>
+<td>Learning</td>
+<td>是</td>
+<td>否</td>
+<td>收敛过程的学习阶段</td>
+</tr>
+<tr>
+<td>Listening</td>
+<td>Discarding</td>
+<td>否</td>
+<td>否</td>
+<td>刚开始收敛等情况</td>
+</tr>
+<tr>
+<td>Blocking</td>
+<td>Discarding</td>
+<td>否</td>
+<td>否</td>
+<td>Alternate、Backup维持的状态</td>
+</tr>
+<tr>
+<td>Disabled</td>
+<td>Discarding</td>
+<td>否</td>
+<td>否</td>
+<td>禁用端口等情况</td>
+</tr>
+</tbody></table>
+<p>Discarding仍需按接口状态和角色判断BPDU处理，不等于协议报文也被一律丢弃。</p>
+<h3 id="RST-BPDU的Flags怎样读"><a href="#RST-BPDU的Flags怎样读" class="headerlink" title="RST BPDU的Flags怎样读"></a>RST BPDU的Flags怎样读</h3><p>RSTP的Protocol Version为2，BPDU Type为0x02。它使用原Flags中的中间六位携带端口角色和协商信息；原生RSTP通过TC标志处理拓扑变化，不使用传统STP独立TCN方式，但互通STP时仍有兼容处理。</p>
+<p style="text-align: center;"><small>表 7 RST BPDU标志位</small></p>
+
+<table>
+<thead>
+<tr>
+<th>位</th>
+<th>字段</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Bit7</td>
+<td>TCA</td>
+<td>传统拓扑变化确认位置，纯RSTP不按传统TCN确认流程使用</td>
+</tr>
+<tr>
+<td>Bit6</td>
+<td>Agreement</td>
+<td>对Proposal的同步确认</td>
+</tr>
+<tr>
+<td>Bit5</td>
+<td>Forwarding</td>
+<td>表示发送端的转发状态信息</td>
+</tr>
+<tr>
+<td>Bit4</td>
+<td>Learning</td>
+<td>表示发送端的学习状态信息</td>
+</tr>
+<tr>
+<td>Bit3～Bit2</td>
+<td>Port Role</td>
+<td>00未知、01 Alternate&#x2F;Backup、10根端口、11指定端口</td>
+</tr>
+<tr>
+<td>Bit1</td>
+<td>Proposal</td>
+<td>提议进行快速同步协商</td>
+</tr>
+<tr>
+<td>Bit0</td>
+<td>TC</td>
+<td>通知拓扑变化</td>
+</tr>
+</tbody></table>
+<p>收到Agreement也要结合对应端口、协商状态判断，不能仅看到一个标志位就宣布整网完成收敛。</p>
+<h3 id="BPDU发送和超时处理"><a href="#BPDU发送和超时处理" class="headerlink" title="BPDU发送和超时处理"></a>BPDU发送和超时处理</h3><p>稳定拓扑下，RSTP各桥可按Hello Time自主发送BPDU，不再完全等收到根桥的配置BPDU才传播。常见Hello为2秒，连续三个Hello间隔未收到预期BPDU，邻居信息可能失效，示例为6秒；这不是RSTP所有故障固定6秒才切换，物理Down和快速替代可以更早触发。</p>
+<p>收到次优BPDU时，设备不会简单让次优信息覆盖已保存的最优信息。尤其原指定邻居丢失根信息、开始通告较差信息时，设备可以回应自己保存的较优信息，加快重新协商；不能概括成“所有次优报文直接丢弃后什么也不做”。</p>
+<h3 id="P-A机制的同步过程"><a href="#P-A机制的同步过程" class="headerlink" title="P&#x2F;A机制的同步过程"></a>P&#x2F;A机制的同步过程</h3><p>Proposal&#x2F;Agreement用于在满足条件的点到点链路上加快转发。上游端被选为DP并处于Discarding，发送Proposal；下游收到更优提议，将接收方向选为RP，并完成本地同步，保证其他可能形成环路的非边缘指定端口先处于安全状态。</p>
+<p>同步完成后，下游允许根端口快速转发并返回Agreement；上游确认后，DP也可快速进入Forwarding。其他方向继续相应协商。边缘端口和已经处于安全丢弃状态的端口，不应机械描述成“所有端口都先关闭一遍”。共享链路、对端STP或未满足同步条件时，不能强行照用这条快速路径。</p>
+<h3 id="四种保护分别保护什么"><a href="#四种保护分别保护什么" class="headerlink" title="四种保护分别保护什么"></a>四种保护分别保护什么</h3><p>BPDU保护用于边缘端口：异常收到BPDU后可使接口进入error-down，避免终端侧引入交换网络影响拓扑；它不是让端口忽略BPDU后继续无条件转发。</p>
+<p>根保护部署在预期应保持DP的下游方向。收到更优根信息时使对应受保护转发进入受限状态，阻止根桥从该方向被抢占；不能在本来需要成为RP的上联随意开启。</p>
+<p>环路保护常用于RP或Alternate。当单向链路故障、拥塞等导致BPDU消失时，避免端口因信息老化错误转成DP并转发。它不替代所有物理环路治理，也不应与根保护同时配置在同一端口。</p>
+<p>防TC-BPDU攻击限制单位时间内因TC而立即处理或刷新转发表的频率，减轻大量拓扑变化通知造成的资源压力；不是禁止所有合法拓扑更新。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/info-finder/encyclopedia/en/detail?action=queryEntityDetail&keyword=STP+loop+protection">华为生成树保护说明</a></p>
+<h2 id="多生成树协议MSTP"><a href="#多生成树协议MSTP" class="headerlink" title="多生成树协议MSTP"></a>多生成树协议MSTP</h2><h3 id="一棵树为什么不够"><a href="#一棵树为什么不够" class="headerlink" title="一棵树为什么不够"></a>一棵树为什么不够</h3><p>STP&#x2F;RSTP通常让所有VLAN共享一棵树。如果VLAN2的网关在SW1、VLAN3网关在SW2，而单树阻塞了接入交换机到SW2的链路，VLAN3就要先到SW1再绕到SW2；另一条物理链路不能按VLAN发挥分担作用。被阻塞的是业务转发，仍可能有BPDU，不能说链路上一个报文都没有。</p>
+<p>MSTP把VLAN映射到实例。同一实例中的VLAN共享一棵树，不同实例独立计算根和端口角色。例如Instance1承载VLAN2、Instance2承载VLAN3，分别让SW1和SW2成为对应实例根，就能使不同VLAN组走各自合适的上联。这是按VLAN组分担，不是同一VLAN同一流量在两条上联逐包均衡。</p>
+<h3 id="域、实例和公共树"><a href="#域、实例和公共树" class="headerlink" title="域、实例和公共树"></a>域、实例和公共树</h3><p style="text-align: center;"><small>表 8 MSTP基本概念</small></p>
+
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MST Region</td>
+<td>多生成树域，可包含一台或多台相连交换机；域名、修订级别和完整VLAN映射一致是同域配置条件</td>
+</tr>
+<tr>
+<td>MSTI</td>
+<td>域内多生成树实例，一个实例可映射一个或多个VLAN</td>
+</tr>
+<tr>
+<td>VLAN映射表</td>
+<td>指定VLAN对应哪个实例，如Instance1映射VLAN2、3</td>
+</tr>
+<tr>
+<td>CST</td>
+<td>将各MST域视为整体后连接这些域的公共生成树</td>
+</tr>
+<tr>
+<td>IST</td>
+<td>域内Instance0对应的内部生成树</td>
+</tr>
+<tr>
+<td>CIST</td>
+<td>公共和内部生成树，连接整个交换网络的设备，由CST和各域IST共同构成</td>
+</tr>
+<tr>
+<td>SST</td>
+<td>单生成树设备&#x2F;区域的视角，常见于STP&#x2F;RSTP设备或单桥单树情形，不等于所有单设备MST域都不能有多个实例</td>
+</tr>
+<tr>
+<td>CIST Root</td>
+<td>整个CIST的总根</td>
+</tr>
+<tr>
+<td>IST域根</td>
+<td>本域沿CIST到总根方向最优的域根</td>
+</tr>
+<tr>
+<td>MSTI域根</td>
+<td>某个MSTI自己的根，可以与IST域根不同</td>
+</tr>
+<tr>
+<td>Master Bridge</td>
+<td>按这里的主桥含义，域内通向总根方向最优的桥，包含总根所在域的总根及其他域的IST域根</td>
+</tr>
+</tbody></table>
+<p>缺省VLAN映射到实例0。VLAN编号1～4094不等于设备必定支持4094个可配置实例；实例ID范围和最大活动实例数量需要查具体型号的命令帮助与规格，不把VLAN范围当作实例能力。</p>
+<p>可以把四个域分别看作域1、域2、域3、域4：域间连接形成CST，每个域内部的实例0形成IST；把这些内外路径展开就是CIST。同一个域内，MSTI1可以选设备A作根，MSTI2可以选设备B作根。总根、IST域根和MSTI根回答的是不同范围的问题，不能只说某台设备“是根”而不说明哪棵树。</p>
+<h3 id="同域与边界端口"><a href="#同域与边界端口" class="headerlink" title="同域与边界端口"></a>同域与边界端口</h3><p>域名、修订级别、VLAN到实例的完整映射必须一致；只有一部分映射相同仍不够。修订级别是域标识的一部分，不是“谁数值大谁覆盖别人”。配置后还要激活，并确认生效配置，而不是仅检查刚输入的命令。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_s/en/content/s/36_edesk_stp_cannot_up_duijie/edesk_stp_cannot_up_duijie_edesk002.html">华为同域配置检查</a></p>
+<p>域边缘端口位于MST域边界，可能连接其他域或其他生成树协议设备；它仍可能有DP、RP等角色。这里的“域边缘”不是直连PC的“边缘端口”，不能因此配置<code>stp edged-port enable</code>。</p>
+<p>Master端口是域到CIST总根方向的特殊边界端口，在CIST中作为根端口，在相关MSTI中体现Master角色。其作用是让域内实例的流量与域外公共树衔接，不是每台交换机都要有一个Master端口。MSTP仍使用Discarding、Learning、Forwarding三种状态。</p>
+<h3 id="MST-BPDU字段"><a href="#MST-BPDU字段" class="headerlink" title="MST BPDU字段"></a>MST BPDU字段</h3><p>MSTP的版本为3，类型仍为0x02。前36字节沿用RSTP兼容布局，但某些字段在MSTP中有相应CIST含义：Root ID表示CIST总根，RPC对应外部路径开销，原Bridge ID位置表示CIST Regional Root ID。不能说布局相同就代表语义完全不变。</p>
+<p style="text-align: center;"><small>表 9 MST BPDU扩展字段</small></p>
+
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>长度</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Version1 Length</td>
+<td>1字节</td>
+<td>兼容部分，取0，计入前36字节</td>
+</tr>
+<tr>
+<td>Version3 Length</td>
+<td>2字节</td>
+<td>MST扩展内容的长度信息</td>
+</tr>
+<tr>
+<td>MST Configuration Identifier</td>
+<td>51字节</td>
+<td>格式选择符1字节、域名32字节、修订级别2字节、映射摘要16字节</td>
+</tr>
+<tr>
+<td>CIST Internal Root Path Cost</td>
+<td>4字节</td>
+<td>CIST在本域内的累计根路径开销</td>
+</tr>
+<tr>
+<td>CIST Bridge ID</td>
+<td>8字节</td>
+<td>发送桥在CIST中的标识</td>
+</tr>
+<tr>
+<td>CIST Remaining Hops</td>
+<td>1字节</td>
+<td>CIST域内传播的剩余跳数</td>
+</tr>
+<tr>
+<td>MSTI Configuration Messages</td>
+<td>每实例16字节</td>
+<td>n个实例记录占n×16字节，携带各实例计算信息</td>
+</tr>
+</tbody></table>
+<p>MST BPDU前部还保留CIST Flags、Port ID、Message Age、Max Age、Hello Time和Forward Delay等字段。抓包时先识别版本和域标识，再看CIST和各MSTI记录，不能只找一个普通Root ID来推断所有实例根。</p>
+<h3 id="CIST与MSTI怎样计算"><a href="#CIST与MSTI怎样计算" class="headerlink" title="CIST与MSTI怎样计算"></a>CIST与MSTI怎样计算</h3><p>CIST比较优先级向量，依次关注：总根ID、外部路径开销、域根ID、内部路径开销、指定桥ID、指定端口ID、接收端口ID。这里列的是从先到后的比较顺序，数值越小越优，不是数学“大于号”。</p>
+<p>先确定全网总根，再计算各域内部的IST及域之间的CST；两部分共同形成CIST。外部开销和内部开销要分清，不能把域内每一跳都当成额外跨域开销。</p>
+<p>MSTI则在本域内，按实例根ID、内部路径开销、指定桥ID、指定端口ID和接收端口ID比较，过程与STP选树类似，各实例可以得到不同端口角色。VLAN帧在域内沿其映射的实例树转发，跨域路径受CST约束；不能把一个实例的编号和根身份直接贯穿所有不同MST域。</p>
+<h2 id="配置命令"><a href="#配置命令" class="headerlink" title="配置命令"></a>配置命令</h2><h3 id="工作模式、根桥与路径参数"><a href="#工作模式、根桥与路径参数" class="headerlink" title="工作模式、根桥与路径参数"></a>工作模式、根桥与路径参数</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">stp enable</span><br><span class="line">stp mode mstp</span><br><span class="line">stp pathcost-standard dot1t</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>常见华为交换机缺省启用生成树并使用MSTP，但实验应显式确认。模式可选择<code>stp</code>、<code>rstp</code>、<code>mstp</code>；切换模式会影响收敛，应在维护条件下进行。</p>
+<p><code>stp root primary</code>设置根候选优先级0，<code>stp root secondary</code>设置4096；它们是优先级安排，不是绝对锁定根身份。已经配置根角色时，若要手工调整优先级，应先按平台取消相应root配置，再使用<code>stp priority &lt;value&gt;</code>，不要同时强行配置两套策略。</p>
+<p>路径标准可选择<code>dot1d-1998</code>、<code>dot1t</code>或<code>legacy</code>，同一二层网络尽量统一。接口下的<code>stp cost &lt;cost&gt;</code>影响路径开销，<code>stp port priority &lt;priority&gt;</code>影响需要用PID决胜的比较；本地端口优先级不是一改就能压过更优上游BID。</p>
+<h3 id="MST域与实例参数"><a href="#MST域与实例参数" class="headerlink" title="MST域与实例参数"></a>MST域与实例参数</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">stp region-configuration</span><br><span class="line">region-name CAMPUS</span><br><span class="line">revision-level 1</span><br><span class="line">instance 1 vlan 100</span><br><span class="line">instance 2 vlan 101</span><br><span class="line">active region-configuration</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>常见旧VRP需要<code>active region-configuration</code>激活修改。支持候选配置提交的其他系统可能使用<code>commit</code>，不能把两类配置流程混写成所有镜像通用。域名缺省常与设备MAC相关，修订级别常为0，因此仅在所有交换机保持默认，不保证它们已经同域。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_ce/en/content/ce/28_edesk_dc_stp_failure/edesk_dc_stp_failure_edesk001.html">华为生成树基础检查</a></p>
+<p>实例角色在系统视图使用<code>stp instance &lt;id&gt; root primary/secondary</code>或<code>stp instance &lt;id&gt; priority &lt;priority&gt;</code>；接口下可用<code>stp instance &lt;id&gt; cost &lt;cost&gt;</code>和<code>stp instance &lt;id&gt; port priority &lt;priority&gt;</code>。这些参数按实例起作用，不应误以为只改一个实例就改了所有VLAN。</p>
+<h3 id="边缘端口和保护命令"><a href="#边缘端口和保护命令" class="headerlink" title="边缘端口和保护命令"></a>边缘端口和保护命令</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">stp bpdu-protection</span><br><span class="line">interface Ethernet 0/0/1</span><br><span class="line">stp edged-port enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>这段是支持Ethernet0&#x2F;0&#x2F;1的接入交换机终端口配置示例。根保护在预期DP的接口配置<code>stp root-protection</code>，环路保护在合适的RP&#x2F;Alternate上配置<code>stp loop-protection</code>；两者不能在同一端口混用。</p>
+<p>系统视图的<code>stp tc-protection interval &lt;interval&gt;</code>和<code>stp tc-protection threshold &lt;threshold&gt;</code>分别控制处理时间窗及立即刷新阈值。相关系列缺省时间窗与Hello有关，常见阈值为1，具体单位、范围及启用状态以本机帮助和显示为准。调整前后都应检查合法拓扑变更能否正常收敛。</p>
+<h3 id="查询要看哪些字段"><a href="#查询要看哪些字段" class="headerlink" title="查询要看哪些字段"></a>查询要看哪些字段</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">display stp brief</span><br><span class="line">display stp</span><br><span class="line">display stp region-configuration</span><br><span class="line">display stp instance 1</span><br><span class="line">display stp instance 2</span><br><span class="line">display stp interface GigabitEthernet 0/0/1</span><br></pre></td></tr></table></figure>
+
+<p><code>brief</code>看实例、角色、状态和保护属性；详细输出看BID、根ID、Cost、PID及定时器；域查询看生效域名、修订级别和全部映射。接口查询要写接口类型和编号，不能把文档占位的“ID”直接当作完整命令。</p>
+<h2 id="MSTP双上联配置案例"><a href="#MSTP双上联配置案例" class="headerlink" title="MSTP双上联配置案例"></a>MSTP双上联配置案例</h2><h3 id="目标、接线和实验前提"><a href="#目标、接线和实验前提" class="headerlink" title="目标、接线和实验前提"></a>目标、接线和实验前提</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png" alt="两台汇聚交换机和两台接入交换机的双上联网络"></p>
+<p style="text-align: center;"><small>图 3 双上联与分实例转发实验</small></p>
+
+<p>设备名SW1、SW2对应两台三层汇聚，SW3、SW4对应接入交换机。接入端采用具有GE上联和Ethernet接入口、支持下列MSTP命令的镜像；若实际端口命名不同，按接线表成套替换。</p>
+<p style="text-align: center;"><small>表 10 五条交换机互联链路</small></p>
+
+<table>
+<thead>
+<tr>
+<th>一端</th>
+<th>另一端</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SW1 GE0&#x2F;0&#x2F;2</td>
+<td>SW2 GE0&#x2F;0&#x2F;2</td>
+<td>汇聚互联</td>
+</tr>
+<tr>
+<td>SW1 GE0&#x2F;0&#x2F;23</td>
+<td>SW3 GE0&#x2F;0&#x2F;1</td>
+<td>办公网主上联</td>
+</tr>
+<tr>
+<td>SW2 GE0&#x2F;0&#x2F;22</td>
+<td>SW3 GE0&#x2F;0&#x2F;2</td>
+<td>办公网备用上联</td>
+</tr>
+<tr>
+<td>SW2 GE0&#x2F;0&#x2F;23</td>
+<td>SW4 GE0&#x2F;0&#x2F;1</td>
+<td>总经办主上联</td>
+</tr>
+<tr>
+<td>SW1 GE0&#x2F;0&#x2F;22</td>
+<td>SW4 GE0&#x2F;0&#x2F;2</td>
+<td>总经办备用上联</td>
+</tr>
+</tbody></table>
+<p>SW3 Ethernet0&#x2F;0&#x2F;1接办公PC，SW4 Ethernet0&#x2F;0&#x2F;1接总经办PC，终端侧使用Ethernet0&#x2F;0&#x2F;1。交换机互联均为允许VLAN100、101的Trunk；终端口分别为对应VLAN的Access口，不把互联口设为边缘端口。</p>
+<p style="text-align: center;"><small>表 11 用户网段与网关规划</small></p>
+
+<table>
+<thead>
+<tr>
+<th>VLAN</th>
+<th>网段</th>
+<th>网关</th>
+<th>网关发布设备</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>100</td>
+<td>192.168.100.0&#x2F;24</td>
+<td>192.168.100.254</td>
+<td>SW1</td>
+<td>办公区用户</td>
+</tr>
+<tr>
+<td>101</td>
+<td>192.168.101.0&#x2F;24</td>
+<td>192.168.101.254</td>
+<td>SW2</td>
+<td>总经办用户</td>
+</tr>
+</tbody></table>
+<p>网段和网关保持上述规划，补充办公PC为192.168.100.1&#x2F;24、总经办PC为192.168.101.1&#x2F;24，分别填写自己的网关。域名CAMPUS、修订级别1、Instance1映射VLAN100、Instance2映射VLAN101，是本实验的补充配置。</p>
+<p>为让汇聚互联始终优于经另一台接入交换机绕行，补充设置互联GE0&#x2F;0&#x2F;2的Cost为10000，四条接入上联Cost为20000，统一dot1t。SW1为实例1主根、实例2备根，SW2反过来。这样根位置与网关位置相配，正常路径是SW3→SW1和SW4→SW2。</p>
+<h3 id="四台交换机完整配置"><a href="#四台交换机完整配置" class="headerlink" title="四台交换机完整配置"></a>四台交换机完整配置</h3><p>以下从新建拓扑开始，明确创建VLAN、放行Trunk、配置域及实例角色，包含两台网关的VLANIF。没有配置外网出口，不能用本实验宣称互联网已可达。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1</button><button type="button" class="tab">SW2</button><button type="button" class="tab">SW3</button><button type="button" class="tab">SW4</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 100 101</span><br><span class="line">stp enable</span><br><span class="line">stp mode mstp</span><br><span class="line">stp pathcost-standard dot1t</span><br><span class="line">stp region-configuration</span><br><span class="line">region-name CAMPUS</span><br><span class="line">revision-level 1</span><br><span class="line">instance 1 vlan 100</span><br><span class="line">instance 2 vlan 101</span><br><span class="line">active region-configuration</span><br><span class="line">quit</span><br><span class="line">stp instance 1 root primary</span><br><span class="line">stp instance 2 root secondary</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 10000</span><br><span class="line">stp instance 1 cost 10000</span><br><span class="line">stp instance 2 cost 10000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/22</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/23</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 100</span><br><span class="line">ip address 192.168.100.254 255.255.255.0</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW2</span><br><span class="line">vlan batch 100 101</span><br><span class="line">stp enable</span><br><span class="line">stp mode mstp</span><br><span class="line">stp pathcost-standard dot1t</span><br><span class="line">stp region-configuration</span><br><span class="line">region-name CAMPUS</span><br><span class="line">revision-level 1</span><br><span class="line">instance 1 vlan 100</span><br><span class="line">instance 2 vlan 101</span><br><span class="line">active region-configuration</span><br><span class="line">quit</span><br><span class="line">stp instance 1 root secondary</span><br><span class="line">stp instance 2 root primary</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 10000</span><br><span class="line">stp instance 1 cost 10000</span><br><span class="line">stp instance 2 cost 10000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/22</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/23</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 101</span><br><span class="line">ip address 192.168.101.254 255.255.255.0</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW3</span><br><span class="line">vlan batch 100 101</span><br><span class="line">stp enable</span><br><span class="line">stp mode mstp</span><br><span class="line">stp pathcost-standard dot1t</span><br><span class="line">stp region-configuration</span><br><span class="line">region-name CAMPUS</span><br><span class="line">revision-level 1</span><br><span class="line">instance 1 vlan 100</span><br><span class="line">instance 2 vlan 101</span><br><span class="line">active region-configuration</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">stp bpdu-protection</span><br><span class="line">interface Ethernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 100</span><br><span class="line">undo shutdown</span><br><span class="line">stp edged-port enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW4</span><br><span class="line">vlan batch 100 101</span><br><span class="line">stp enable</span><br><span class="line">stp mode mstp</span><br><span class="line">stp pathcost-standard dot1t</span><br><span class="line">stp region-configuration</span><br><span class="line">region-name CAMPUS</span><br><span class="line">revision-level 1</span><br><span class="line">instance 1 vlan 100</span><br><span class="line">instance 2 vlan 101</span><br><span class="line">active region-configuration</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp cost 20000</span><br><span class="line">stp instance 1 cost 20000</span><br><span class="line">stp instance 2 cost 20000</span><br><span class="line">quit</span><br><span class="line">stp bpdu-protection</span><br><span class="line">interface Ethernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 101</span><br><span class="line">undo shutdown</span><br><span class="line">stp edged-port enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>汇聚间Trunk必须同时承载两个VLAN，否则备用上联即使进入Forwarding，业务也无法从备用汇聚到真正网关。接入交换机也创建两个VLAN并允许其通过互联，保持完整一致的域映射；仅创建本地用户VLAN而漏掉Trunk放行不能完成该实验。</p>
+<p>两台网关只有各自的直连用户网段，没有补充三层互联和跨网段路由。因此本组以各自网关及同VLAN路径作为验收目标，不要求两个用户网段互ping。需要跨网段业务时另行规划路由，不能把跨网段ping失败归因于MSTP。</p>
+<h3 id="正常状态怎样验收"><a href="#正常状态怎样验收" class="headerlink" title="正常状态怎样验收"></a>正常状态怎样验收</h3><p>四台都检查<code>display stp region-configuration</code>，确认域名、修订级别和完整映射一致。再查看实例1、2的根ID和各端口角色。</p>
+<p>在实例1中，SW1为根，SW3 GE0&#x2F;0&#x2F;1预期为RP并转发，SW3 GE0&#x2F;0&#x2F;2为Alternate&#x2F;Discarding；在实例2中，SW2为根，SW4 GE0&#x2F;0&#x2F;1为RP并转发，SW4 GE0&#x2F;0&#x2F;2为Alternate&#x2F;Discarding。这里说的是对应用户实例，不把实例0的显示混作两个业务实例的答案。</p>
+<p>办公PC先ARP寻找192.168.100.254，经SW3主上联到SW1；总经办PC寻找192.168.101.254，经SW4主上联到SW2。分别持续ping自己的网关，并在主、备上联抓包观察相应VLAN业务和BPDU。备用口可能收发BPDU，不应把“抓到任何帧”当成业务已经走备链路。</p>
+<h3 id="办公网主上联断开与恢复"><a href="#办公网主上联断开与恢复" class="headerlink" title="办公网主上联断开与恢复"></a>办公网主上联断开与恢复</h3><p>只关闭SW3到SW1这一根上联，不关闭SW1整机，也不同时关闭汇聚互联：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>上述命令在SW3执行。链路失效后，实例1重新选择SW3 GE0&#x2F;0&#x2F;2，经SW2再经汇聚互联到SW1，办公网关仍是192.168.100.254。核对实例1的RP变化、备用口Forwarding、MAC重新学习，并在SW3→SW2和SW2→SW1链路观察VLAN100业务。</p>
+<p>记录实际丢包和恢复时间，但不预填一个承诺值。随后在同一端口执行<code>undo shutdown</code>，确认更优直连路径恢复，实例1重新经SW3→SW1，备用口恢复相应阻塞状态。检查业务和角色都恢复后再做下一项。</p>
+<h3 id="总经办主上联断开与恢复"><a href="#总经办主上联断开与恢复" class="headerlink" title="总经办主上联断开与恢复"></a>总经办主上联断开与恢复</h3><p>办公上联先恢复，再独立关闭SW4 GE0&#x2F;0&#x2F;1。实例2应改走SW4 GE0&#x2F;0&#x2F;2→SW1→SW2，网关仍在SW2。持续ping 192.168.101.254，同时观察实例2、VLAN101业务及汇聚互联。</p>
+<p>在SW4的GE0&#x2F;0&#x2F;1执行<code>undo shutdown</code>后，确认实例2恢复到SW4→SW2的正常路径。不能只看到ping重新成功，就跳过检查是否仍在绕行。</p>
+<p style="text-align: center;"><small>表 12 正常、故障与恢复预期</small></p>
+
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>办公网到网关</th>
+<th>总经办到网关</th>
+<th>核对重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>正常</td>
+<td>SW3→SW1</td>
+<td>SW4→SW2</td>
+<td>每实例主上联及备用口状态</td>
+</tr>
+<tr>
+<td>仅办公主上联断链</td>
+<td>SW3→SW2→SW1</td>
+<td>正常路径保留</td>
+<td>实例1切换、VLAN100经过汇聚互联</td>
+</tr>
+<tr>
+<td>办公链路恢复</td>
+<td>SW3→SW1</td>
+<td>正常路径保留</td>
+<td>直连恢复，备口重新安全阻塞</td>
+</tr>
+<tr>
+<td>仅总经办主上联断链</td>
+<td>正常路径保留</td>
+<td>SW4→SW1→SW2</td>
+<td>实例2切换、VLAN101经过汇聚互联</td>
+</tr>
+<tr>
+<td>总经办链路恢复</td>
+<td>正常路径保留</td>
+<td>SW4→SW2</td>
+<td>更优路径恢复、业务和角色一致</td>
+</tr>
+</tbody></table>
+<h3 id="失败分支与边界"><a href="#失败分支与边界" class="headerlink" title="失败分支与边界"></a>失败分支与边界</h3><p>域不一致时，先看是否漏激活、修订级别不同或完整映射不一致；角色与预期不符时，再查实例根、实际BID、Cost标准和接口Cost。业务不通但端口已Forwarding时，检查VLAN创建、Trunk允许列表、Access归属、VLANIF状态以及PC掩码和网关。</p>
+<p>本案例的两个网关各自只在一台汇聚上。<strong>SW1整机故障后，办公网关也会消失，不能靠MSTP把192.168.100.254接管到SW2。</strong> SW2故障对总经办同理。要实现网关设备冗余还需另外设计VRRP等机制，这不属于本组断链验收的已有能力。</p>
+<p>MSTP也不保证物理链路负载百分比相等。这里分担的是两个用户VLAN组，用户规模和流量不同，链路利用率就会不同。验收应看VLAN实际路径，不凭一张总带宽图断言均衡成功。</p>
+<h2 id="重点回顾"><a href="#重点回顾" class="headerlink" title="重点回顾"></a>重点回顾</h2><h3 id="生成树的作用与三者区别"><a href="#生成树的作用与三者区别" class="headerlink" title="生成树的作用与三者区别"></a>生成树的作用与三者区别</h3><p>生成树用于二层网络防环和链路备份。STP建立单树；RSTP通过新角色、状态与协商实现更快收敛；MSTP在快速收敛基础上按VLAN实例计算多树，支持不同VLAN组的流量分担。</p>
+<h3 id="根桥和端口角色怎样安排"><a href="#根桥和端口角色怎样安排" class="headerlink" title="根桥和端口角色怎样安排"></a>根桥和端口角色怎样安排</h3><p>考虑设备健壮性和稳定性，通常让汇聚或核心承担根桥，并按实例使用<code>stp instance &lt;id&gt; root primary</code>等方式规划。在满足最优路径的前提下，让冗余阻塞位置尽量落在接入侧，避免网关访问绕行。实际角色由选举结果决定，不能只凭设备所处层级下结论。</p>
+<h3 id="RSTP端口角色和状态"><a href="#RSTP端口角色和状态" class="headerlink" title="RSTP端口角色和状态"></a>RSTP端口角色和状态</h3><p>角色包括RP、DP、Alternate、Backup；边缘端口是面向终端的属性。状态为Forwarding、Learning、Discarding。正常稳定时RP、DP以及正常边缘端口转发，Alternate和Backup保持Discarding；保护触发或链路Down等情况另行判断。</p>
+<h3 id="MSTP的场景与同域标准"><a href="#MSTP的场景与同域标准" class="headerlink" title="MSTP的场景与同域标准"></a>MSTP的场景与同域标准</h3><p>MSTP适合需要二层防环、链路备份及VLAN流量分担的网络。同一域配置要求域名相同、修订级别相同、VLAN映射相同，并确认配置已生效。全网可以规划多个域，不能把“现网都必须同域”当成协议要求；本实验为了统一域内实例计算，四台交换机配置为同一域。</p>
+<h2 id="面试问题"><a href="#面试问题" class="headerlink" title="面试问题"></a>面试问题</h2><h3 id="STP怎样选根端口"><a href="#STP怎样选根端口" class="headerlink" title="STP怎样选根端口"></a>STP怎样选根端口</h3><p>先确认最优根ID，再比较每个候选端口到根的总开销，这个开销要加上本地接收端口Cost。如果相同，再比发送桥BID、发送端口PID，最后比本地接收端口PID。根桥没有根端口，正常连通树中的非根桥选择一个根端口。因此我不会只看接口号，也不会在链路开销不同的情况下直接比较上游MAC。</p>
+<h3 id="RSTP为什么比STP快"><a href="#RSTP为什么比STP快" class="headerlink" title="RSTP为什么比STP快"></a>RSTP为什么比STP快</h3><p>RSTP不仅减少状态数量，还让交换机自主发送BPDU、缩短邻居信息失效判断，并通过Alternate备用方向和P&#x2F;A同步机制减少等待。边缘端口也能快速转发。但快速协商有链路和同步条件，与STP互通或条件不满足时仍可能等待，不能把“快”回答成所有故障都固定毫秒恢复。</p>
+<h3 id="MSTP为什么要配合网关规划"><a href="#MSTP为什么要配合网关规划" class="headerlink" title="MSTP为什么要配合网关规划"></a>MSTP为什么要配合网关规划</h3><p>因为实例根决定二层树的方向，网关决定终端真正要到达的三层位置。如果VLAN网关在SW2，实例根却长期放在SW1，流量可能先到SW1再绕去SW2。我会把对应VLAN实例的主根放在网关所在汇聚，并安排另一汇聚为备根，再验证正常和故障路径。MSTP解决的是二层路径，网关设备冗余仍需要其他机制。</p>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-04-datacom-13-spanning-tree"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/04/2026-12-04-datacom-13-spanning-tree/">https://www.ghib6.com/2026/12/04/2026-12-04-datacom-13-spanning-tree/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%9E%E9%AA%8C/">网络实验</a><a class="post-meta__tags" href="/tags/STP/">STP</a><a class="post-meta__tags" href="/tags/RSTP/">RSTP</a><a class="post-meta__tags" href="/tags/MSTP/">MSTP</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/2026/12/04/2026-12-04-datacom-12-layer2-security/" title="数通12：二层安全"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-12-isolate.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通12：二层安全</div></div><div class="info-2"><div class="info-item-1">两台电脑接在同一台交换机上，不代表它们应该互相访问；一台电脑填了合法IP，也不代表它就是合法用户。这一篇从二层转发中的安全隐患出发，依次看端口隔离、MAC地址漂移、IP Source Guard和ACL怎样解决不同问题，最后把访问控制放进一套完整网络中验证。 说明：命令按常见eNSP AR、S5700风格组织，型号和VRP版本会影响支持范围。图中未给出的互联地址、接入口和网关在实验中明确补充。以下是复现步骤和预期，并非本次已经运行的eNSP结果；各组实验独立，不混用前组配置。     二层网络的安全隐患交换机需要正常转发数据，也需要避免数据被非法截获或篡改。MAC欺骗和泛洪会影响转发表及未知单播处理，IP欺骗冒用其他终端身份，ARP欺骗改变邻居映射，DHCP欺骗则可能下发错误网关、DNS或地址。结果既可能是用户断网，也可能是流量被引向错误位置。 对应的防护包括端口隔离、端口安全、MAC地址漂移检测、风暴控制、端口限速、MAC地址表安全、DHCP Snooping和IPSG。它们检查的对象不同：端口隔离管本地端口之间的转发，MAC防漂移管学习位置，IPSG核对用户绑定，ACL按规则...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/12/01/2026-12-01-datacom-11-dhcp/" title="数通11：DHCP"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-01</div><div class="info-item-2">数通11：DHCP</div></div><div class="info-2"><div class="info-item-1">给一台电脑手动填IP不难，但如果几百台终端都要逐个设置IP、掩码、网关和DNS，出错和重复劳动就会明显增加。DHCP把这些参数集中交给服务器管理，客户端接入后自动申请，离开后地址又能按租约回收。 这一篇按基本概念、部署、报文、中继、Snooping和规划展开。重点是把每组配置与报文、地址池和实际通信联系起来：拿到IP不等于网关正确，网关正确也不等于已经能访问外网。 说明：配置以常见eNSP AR、S5700命令为例。原有实验未标明的端口、VLAN与中继地址，在对应章节明确补充；每组按其独立条件操作，不混合地址。抓包图是读图样例，不是本篇重新运行的结果。本文提供复现步骤与预期，尚未进行完整eNSP实测，不预填客户端实际获得的地址。     DHCP基本概念为什么使用DHCP手动配置要求使用者理解网段、掩码、网关和DNS，容易填错、重号；移动到其他网络时又要重配。管理员还要维护分配记录，终端离线后留下的地址也不容易及时复用，因此灵活性、地址利用率和工作效率都受到影响。 DHCP是Dynamic Host Configuration Protocol，即动态主机配置协议，属于应用层，采...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">35</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">109</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%8A%80%E6%9C%AF%E8%83%8C%E6%99%AF"><span class="toc-number">1.</span> <span class="toc-text">技术背景</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%86%97%E4%BD%99%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BC%9A%E5%8F%98%E6%88%90%E7%8E%AF%E8%B7%AF"><span class="toc-number">1.1.</span> <span class="toc-text">冗余为什么会变成环路</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%89%E7%A7%8D%E7%94%9F%E6%88%90%E6%A0%91%E8%A7%A3%E5%86%B3%E4%BB%80%E4%B9%88%E9%97%AE%E9%A2%98"><span class="toc-number">1.2.</span> <span class="toc-text">三种生成树解决什么问题</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%94%9F%E6%88%90%E6%A0%91%E5%8D%8F%E8%AE%AESTP"><span class="toc-number">2.</span> <span class="toc-text">生成树协议STP</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%BE%E5%A4%87%E8%A7%92%E8%89%B2%E4%B8%8E%E7%AB%AF%E5%8F%A3%E8%A7%92%E8%89%B2"><span class="toc-number">2.1.</span> <span class="toc-text">设备角色与端口角色</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#BID%E3%80%81PID%E3%80%81Cost%E5%92%8CRPC"><span class="toc-number">2.2.</span> <span class="toc-text">BID、PID、Cost和RPC</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#BPDU%E5%AD%97%E6%AE%B5%E4%B8%8E%E5%AE%9A%E6%97%B6%E5%99%A8"><span class="toc-number">2.3.</span> <span class="toc-text">BPDU字段与定时器</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8C%89%E4%BB%80%E4%B9%88%E9%A1%BA%E5%BA%8F%E9%80%89%E4%B8%BE"><span class="toc-number">2.4.</span> <span class="toc-text">按什么顺序选举</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BA%94%E7%A7%8D%E7%AB%AF%E5%8F%A3%E7%8A%B6%E6%80%81"><span class="toc-number">2.5.</span> <span class="toc-text">五种端口状态</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%89%E8%A7%92%E5%BD%A2%E9%80%89%E4%B8%BE%E9%A2%98"><span class="toc-number">2.6.</span> <span class="toc-text">三角形选举题</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%8F%B1%E5%BD%A2%E9%80%89%E4%B8%BE%E9%A2%98"><span class="toc-number">2.7.</span> <span class="toc-text">菱形选举题</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%BF%AB%E9%80%9F%E7%94%9F%E6%88%90%E6%A0%91%E5%8D%8F%E8%AE%AERSTP"><span class="toc-number">3.</span> <span class="toc-text">快速生成树协议RSTP</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#STP%E4%B8%BA%E4%BB%80%E4%B9%88%E6%94%B6%E6%95%9B%E6%85%A2"><span class="toc-number">3.1.</span> <span class="toc-text">STP为什么收敛慢</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Alternate%E3%80%81Backup%E5%92%8C%E8%BE%B9%E7%BC%98%E7%AB%AF%E5%8F%A3"><span class="toc-number">3.2.</span> <span class="toc-text">Alternate、Backup和边缘端口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%AB%AF%E5%8F%A3%E7%8A%B6%E6%80%81%E7%BC%A9%E5%87%8F%E4%B8%BA%E4%B8%89%E7%A7%8D"><span class="toc-number">3.3.</span> <span class="toc-text">端口状态缩减为三种</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#RST-BPDU%E7%9A%84Flags%E6%80%8E%E6%A0%B7%E8%AF%BB"><span class="toc-number">3.4.</span> <span class="toc-text">RST BPDU的Flags怎样读</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#BPDU%E5%8F%91%E9%80%81%E5%92%8C%E8%B6%85%E6%97%B6%E5%A4%84%E7%90%86"><span class="toc-number">3.5.</span> <span class="toc-text">BPDU发送和超时处理</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#P-A%E6%9C%BA%E5%88%B6%E7%9A%84%E5%90%8C%E6%AD%A5%E8%BF%87%E7%A8%8B"><span class="toc-number">3.6.</span> <span class="toc-text">P&#x2F;A机制的同步过程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9B%9B%E7%A7%8D%E4%BF%9D%E6%8A%A4%E5%88%86%E5%88%AB%E4%BF%9D%E6%8A%A4%E4%BB%80%E4%B9%88"><span class="toc-number">3.7.</span> <span class="toc-text">四种保护分别保护什么</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%A4%9A%E7%94%9F%E6%88%90%E6%A0%91%E5%8D%8F%E8%AE%AEMSTP"><span class="toc-number">4.</span> <span class="toc-text">多生成树协议MSTP</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%80%E6%A3%B5%E6%A0%91%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%A4%9F"><span class="toc-number">4.1.</span> <span class="toc-text">一棵树为什么不够</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9F%9F%E3%80%81%E5%AE%9E%E4%BE%8B%E5%92%8C%E5%85%AC%E5%85%B1%E6%A0%91"><span class="toc-number">4.2.</span> <span class="toc-text">域、实例和公共树</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%90%8C%E5%9F%9F%E4%B8%8E%E8%BE%B9%E7%95%8C%E7%AB%AF%E5%8F%A3"><span class="toc-number">4.3.</span> <span class="toc-text">同域与边界端口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#MST-BPDU%E5%AD%97%E6%AE%B5"><span class="toc-number">4.4.</span> <span class="toc-text">MST BPDU字段</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#CIST%E4%B8%8EMSTI%E6%80%8E%E6%A0%B7%E8%AE%A1%E7%AE%97"><span class="toc-number">4.5.</span> <span class="toc-text">CIST与MSTI怎样计算</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%85%8D%E7%BD%AE%E5%91%BD%E4%BB%A4"><span class="toc-number">5.</span> <span class="toc-text">配置命令</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%B7%A5%E4%BD%9C%E6%A8%A1%E5%BC%8F%E3%80%81%E6%A0%B9%E6%A1%A5%E4%B8%8E%E8%B7%AF%E5%BE%84%E5%8F%82%E6%95%B0"><span class="toc-number">5.1.</span> <span class="toc-text">工作模式、根桥与路径参数</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#MST%E5%9F%9F%E4%B8%8E%E5%AE%9E%E4%BE%8B%E5%8F%82%E6%95%B0"><span class="toc-number">5.2.</span> <span class="toc-text">MST域与实例参数</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%BE%B9%E7%BC%98%E7%AB%AF%E5%8F%A3%E5%92%8C%E4%BF%9D%E6%8A%A4%E5%91%BD%E4%BB%A4"><span class="toc-number">5.3.</span> <span class="toc-text">边缘端口和保护命令</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%9F%A5%E8%AF%A2%E8%A6%81%E7%9C%8B%E5%93%AA%E4%BA%9B%E5%AD%97%E6%AE%B5"><span class="toc-number">5.4.</span> <span class="toc-text">查询要看哪些字段</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#MSTP%E5%8F%8C%E4%B8%8A%E8%81%94%E9%85%8D%E7%BD%AE%E6%A1%88%E4%BE%8B"><span class="toc-number">6.</span> <span class="toc-text">MSTP双上联配置案例</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%9B%AE%E6%A0%87%E3%80%81%E6%8E%A5%E7%BA%BF%E5%92%8C%E5%AE%9E%E9%AA%8C%E5%89%8D%E6%8F%90"><span class="toc-number">6.1.</span> <span class="toc-text">目标、接线和实验前提</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9B%9B%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">6.2.</span> <span class="toc-text">四台交换机完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%AD%A3%E5%B8%B8%E7%8A%B6%E6%80%81%E6%80%8E%E6%A0%B7%E9%AA%8C%E6%94%B6"><span class="toc-number">6.3.</span> <span class="toc-text">正常状态怎样验收</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%9E%E5%85%AC%E7%BD%91%E4%B8%BB%E4%B8%8A%E8%81%94%E6%96%AD%E5%BC%80%E4%B8%8E%E6%81%A2%E5%A4%8D"><span class="toc-number">6.4.</span> <span class="toc-text">办公网主上联断开与恢复</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%80%BB%E7%BB%8F%E5%8A%9E%E4%B8%BB%E4%B8%8A%E8%81%94%E6%96%AD%E5%BC%80%E4%B8%8E%E6%81%A2%E5%A4%8D"><span class="toc-number">6.5.</span> <span class="toc-text">总经办主上联断开与恢复</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%B1%E8%B4%A5%E5%88%86%E6%94%AF%E4%B8%8E%E8%BE%B9%E7%95%8C"><span class="toc-number">6.6.</span> <span class="toc-text">失败分支与边界</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE"><span class="toc-number">7.</span> <span class="toc-text">重点回顾</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%94%9F%E6%88%90%E6%A0%91%E7%9A%84%E4%BD%9C%E7%94%A8%E4%B8%8E%E4%B8%89%E8%80%85%E5%8C%BA%E5%88%AB"><span class="toc-number">7.1.</span> <span class="toc-text">生成树的作用与三者区别</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A0%B9%E6%A1%A5%E5%92%8C%E7%AB%AF%E5%8F%A3%E8%A7%92%E8%89%B2%E6%80%8E%E6%A0%B7%E5%AE%89%E6%8E%92"><span class="toc-number">7.2.</span> <span class="toc-text">根桥和端口角色怎样安排</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#RSTP%E7%AB%AF%E5%8F%A3%E8%A7%92%E8%89%B2%E5%92%8C%E7%8A%B6%E6%80%81"><span class="toc-number">7.3.</span> <span class="toc-text">RSTP端口角色和状态</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#MSTP%E7%9A%84%E5%9C%BA%E6%99%AF%E4%B8%8E%E5%90%8C%E5%9F%9F%E6%A0%87%E5%87%86"><span class="toc-number">7.4.</span> <span class="toc-text">MSTP的场景与同域标准</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%9D%A2%E8%AF%95%E9%97%AE%E9%A2%98"><span class="toc-number">8.</span> <span class="toc-text">面试问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#STP%E6%80%8E%E6%A0%B7%E9%80%89%E6%A0%B9%E7%AB%AF%E5%8F%A3"><span class="toc-number">8.1.</span> <span class="toc-text">STP怎样选根端口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#RSTP%E4%B8%BA%E4%BB%80%E4%B9%88%E6%AF%94STP%E5%BF%AB"><span class="toc-number">8.2.</span> <span class="toc-text">RSTP为什么比STP快</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#MSTP%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E9%85%8D%E5%90%88%E7%BD%91%E5%85%B3%E8%A7%84%E5%88%92"><span class="toc-number">8.3.</span> <span class="toc-text">MSTP为什么要配合网关规划</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/04/2026-12-04-datacom-13-spanning-tree/" title="数通13：二层防环"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通13：二层防环"/></a><div class="content"><a class="title" href="/2026/12/04/2026-12-04-datacom-13-spanning-tree/" title="数通13：二层防环">数通13：二层防环</a><time datetime="2026-12-04T11:00:00.000Z" title="发表于 2026-12-04 11:00:00">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/04/2026-12-04-datacom-12-layer2-security/" title="数通12：二层安全"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-12-isolate.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通12：二层安全"/></a><div class="content"><a class="title" href="/2026/12/04/2026-12-04-datacom-12-layer2-security/" title="数通12：二层安全">数通12：二层安全</a><time datetime="2026-12-04T10:00:00.000Z" title="发表于 2026-12-04 10:00:00">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/01/2026-12-01-datacom-11-dhcp/" title="数通11：DHCP"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通11：DHCP"/></a><div class="content"><a class="title" href="/2026/12/01/2026-12-01-datacom-11-dhcp/" title="数通11：DHCP">数通11：DHCP</a><time datetime="2026-12-01T09:15:56.000Z" title="发表于 2026-12-01 09:15:56">2026-12-01</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/30/2026-11-30-datacom-10-application/" title="数通10：应用层"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-30-datacom-10-topology.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通10：应用层"/></a><div class="content"><a class="title" href="/2026/11/30/2026-11-30-datacom-10-application/" title="数通10：应用层">数通10：应用层</a><time datetime="2026-11-30T10:34:36.000Z" title="发表于 2026-11-30 10:34:36">2026-11-30</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/29/2026-11-29-datacom-knowledge/" title="数通知识点"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-29-datacom-knowledge-vlan-interfaces.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通知识点"/></a><div class="content"><a class="title" href="/2026/11/29/2026-11-29-datacom-knowledge/" title="数通知识点">数通知识点</a><time datetime="2026-11-29T17:01:26.000Z" title="发表于 2026-11-29 17:01:26">2026-11-29</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>
