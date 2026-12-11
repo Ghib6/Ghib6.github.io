@@ -1,0 +1,762 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数通11：DHCP | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="完整讲解全局池、接口池、VLANIF部署、DORA抓包、续租、中继与DHCP Snooping，逐项回答实验问题并给出完整配置与验收步骤。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数通11：DHCP">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/01/2026-12-01-datacom-11-dhcp/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="完整讲解全局池、接口池、VLANIF部署、DORA抓包、续租、中继与DHCP Snooping，逐项回答实验问题并给出完整配置与验收步骤。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png">
+<meta property="article:published_time" content="2026-12-01T09:15:56.000Z">
+<meta property="article:modified_time" content="2026-12-01T11:07:24.000Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="DHCP">
+<meta property="article:tag" content="DHCP Snooping">
+<meta property="article:tag" content="DHCP中继">
+<meta property="article:tag" content="网络实验">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "数通11：DHCP",
+  "url": "https://www.ghib6.com/2026/12/01/2026-12-01-datacom-11-dhcp/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png",
+  "datePublished": "2026-12-01T09:15:56.000Z",
+  "dateModified": "2026-12-01T11:07:24.000Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/01/2026-12-01-datacom-11-dhcp/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数通11：DHCP',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">40</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">121</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">数通11：DHCP</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">数通11：DHCP</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-01T09:15:56.000Z" title="发表于 2026-12-01 09:15:56">2026-12-01</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-01T11:07:24.000Z" title="更新于 2026-12-01 11:07:24">2026-12-01</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E5%9F%BA%E7%A1%80/">数通基础</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">10.1k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>35分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/01/2026-12-01-datacom-11-dhcp/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-01 11:07:24&quot;}" hidden></div><p>给一台电脑手动填IP不难，但如果几百台终端都要逐个设置IP、掩码、网关和DNS，出错和重复劳动就会明显增加。DHCP把这些参数集中交给服务器管理，客户端接入后自动申请，离开后地址又能按租约回收。</p>
+<p>这一篇按基本概念、部署、报文、中继、Snooping和规划展开。重点是把每组配置与报文、地址池和实际通信联系起来：<strong>拿到IP不等于网关正确，网关正确也不等于已经能访问外网。</strong></p>
+<div class="note info simple"><p>说明：配置以常见eNSP AR、S5700命令为例。原有实验未标明的端口、VLAN与中继地址，在对应章节明确补充；每组按其独立条件操作，不混合地址。抓包图是读图样例，不是本篇重新运行的结果。本文提供复现步骤与预期，尚未进行完整eNSP实测，不预填客户端实际获得的地址。</p>
+</div>
+
+<span id="more"></span>
+
+<h2 id="DHCP基本概念"><a href="#DHCP基本概念" class="headerlink" title="DHCP基本概念"></a>DHCP基本概念</h2><h3 id="为什么使用DHCP"><a href="#为什么使用DHCP" class="headerlink" title="为什么使用DHCP"></a>为什么使用DHCP</h3><p>手动配置要求使用者理解网段、掩码、网关和DNS，容易填错、重号；移动到其他网络时又要重配。管理员还要维护分配记录，终端离线后留下的地址也不容易及时复用，因此灵活性、地址利用率和工作效率都受到影响。</p>
+<p>DHCP是Dynamic Host Configuration Protocol，即动态主机配置协议，属于应用层，采用客户端&#x2F;服务器结构。客户端设置为自动获取，服务器按地址池与策略提供参数，终端不必逐个手动输入。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-auto.png" alt="Windows自动获取IP地址和DNS的设置示例"></p>
+<p style="text-align: center;"><small>图 1 客户端自动获取网络参数</small></p>
+
+<p>图1需要同时注意“自动获得IP地址”和“自动获得DNS服务器地址”。只把IP改成自动、仍保留手写DNS时，不能据此判断服务器没有下发DNS。DHCP也不负责替客户端建立一条不存在的外网路由。</p>
+<h2 id="DHCP部署"><a href="#DHCP部署" class="headerlink" title="DHCP部署"></a>DHCP部署</h2><h3 id="路由器实验的接线与前提"><a href="#路由器实验的接线与前提" class="headerlink" title="路由器实验的接线与前提"></a>路由器实验的接线与前提</h3><p>这一组R1左侧GE0&#x2F;0&#x2F;0使用全局池，右侧GE0&#x2F;0&#x2F;1使用接口池。PC1和真实电脑的实验环回接口接在SW1一侧，PC2在SW2一侧。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png" alt="R1分别向两个接入网络提供全局地址池和接口地址池"></p>
+<p style="text-align: center;"><small>图 2 路由器双地址池实验拓扑</small></p>
+
+<p>图中接入端口号是为复现补充的：R1 GE0&#x2F;0&#x2F;0接SW1 GE0&#x2F;0&#x2F;1，R1 GE0&#x2F;0&#x2F;1接SW2 GE0&#x2F;0&#x2F;1；SW1 GE0&#x2F;0&#x2F;2接PC1、GE0&#x2F;0&#x2F;3接环回，SW2 GE0&#x2F;0&#x2F;2接PC2。交换机各自用VLAN10承载本地二层接入，两侧隔着路由器，并非同一广播域。</p>
+<p style="text-align: center;"><small>表 1 路由器实验参数</small></p>
+
+<table>
+<thead>
+<tr>
+<th>分组</th>
+<th>服务器接口</th>
+<th>地址池网段</th>
+<th>下发网关</th>
+<th>DNS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>全局池NH</td>
+<td>GE0&#x2F;0&#x2F;0：1.1.1.1&#x2F;24</td>
+<td>1.1.1.0&#x2F;24</td>
+<td>1.1.1.1</td>
+<td>8.8.8.8</td>
+</tr>
+<tr>
+<td>接口池</td>
+<td>GE0&#x2F;0&#x2F;1：2.2.2.1&#x2F;24</td>
+<td>从接口地址得到2.2.2.0&#x2F;24</td>
+<td>2.2.2.1</td>
+<td>8.8.8.8</td>
+</tr>
+</tbody></table>
+<p>保留这些实验地址时，请在隔离的模拟环境中使用。配置8.8.8.8只是下发DNS参数，当前拓扑没有配置互联网出口，不承诺该地址可访问。</p>
+<h3 id="路由器双池完整配置"><a href="#路由器双池完整配置" class="headerlink" title="路由器双池完整配置"></a>路由器双池完整配置</h3><p>先完成组网并启动抓包，再使能服务器和客户端获取地址。交换机只负责二层转发，R1是两侧的DHCP服务器与网关。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">R1</button><button type="button" class="tab">SW1</button><button type="button" class="tab">SW2</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R1</span><br><span class="line">dhcp enable</span><br><span class="line">ip pool NH</span><br><span class="line">network 1.1.1.0 mask 255.255.255.0</span><br><span class="line">gateway-list 1.1.1.1</span><br><span class="line">dns-list 8.8.8.8</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 1.1.1.1 255.255.255.0</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select global</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 2.2.2.1 255.255.255.0</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select interface</span><br><span class="line">dhcp server dns-list 8.8.8.8</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW2</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p><code>ip pool NH</code>建立全局池，<code>network</code>确定可分配网段，<code>gateway-list</code>与<code>dns-list</code>确定发给客户端的参数。仅创建池还不够，要在接收请求的接口配置<code>dhcp select global</code>。</p>
+<p>接口池在接口下执行<code>dhcp select interface</code>，网段由接口IP和掩码确定，DNS在该接口下配置<code>dhcp server dns-list</code>。两种方式是地址池组织方式的差别，客户端仍使用DHCP，不需要选择“全局池客户端”或“接口池客户端”。</p>
+<p>在PC1、PC2的基础配置中选择DHCP并应用。先在R1—SW链路抓包，再触发客户端获取地址；Wireshark可使用<code>udp.port == 67 || udp.port == 68</code>过滤，若当前版本支持也可用<code>dhcp</code>显示过滤器。</p>
+<p>预期PC1和环回客户端获得1.1.1.0&#x2F;24中的不同可用地址，网关1.1.1.1；PC2获得2.2.2.0&#x2F;24中的可用地址，网关2.2.2.1。<strong>具体分到哪个主机号以实际租约为准，不固定写成.254。</strong> 两台客户端先各自ping网关，再互ping；R1两侧是直连网段，无需额外静态路由。</p>
+<p>获取失败时先检查客户端是否真的发出了Discover，再看二层VLAN、接口状态、服务器是否启用、池是否匹配与是否还有可用地址。拿到IP但不通时则检查掩码、网关、ARP及回程，不能全部归因于DHCP。</p>
+<h3 id="模拟PC与真实环回有什么区别"><a href="#模拟PC与真实环回有什么区别" class="headerlink" title="模拟PC与真实环回有什么区别"></a>模拟PC与真实环回有什么区别</h3><p>两者都应遵循DHCP交互，但实现细节可能不同：广播标志、客户端标识、请求的选项、已有租约复用以及续租行为，都可能影响抓包结果。不能把某个模拟PC收到单播Offer的行为概括为所有真实终端都一样。</p>
+<p>真实Windows实验接口需通过Cloud等方式正确接入左侧二层网络，且只在专用实验适配器上选择自动获取，避免误改日常上网网卡。确认映射的是目标环回适配器，而不是把回环地址127.0.0.1当成DHCP网段。Windows可在专用实验网卡上释放、更新租约，再用<code>ipconfig /all</code>核对地址、网关、DNS和租约；不要对工作网络批量释放地址。</p>
+<h3 id="全局池与接口池怎样选择"><a href="#全局池与接口池怎样选择" class="headerlink" title="全局池与接口池怎样选择"></a>全局池与接口池怎样选择</h3><p style="text-align: center;"><small>表 2 两类地址池的应用区别</small></p>
+
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>全局地址池</th>
+<th>接口地址池</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>创建位置</td>
+<td>系统视图建立命名池</td>
+<td>对应三层接口下</td>
+</tr>
+<tr>
+<td>地址范围</td>
+<td>network明确指定</td>
+<td>根据接口IP和掩码确定</td>
+</tr>
+<tr>
+<td>客户端网关</td>
+<td>gateway-list明确指定</td>
+<td>通常使用接口地址</td>
+</tr>
+<tr>
+<td>排除、固定绑定、租期</td>
+<td>池视图配置</td>
+<td>接口下带dhcp server前缀配置</td>
+</tr>
+<tr>
+<td>典型用途</td>
+<td>多池集中管理、中继服务器</td>
+<td>本地接入网段的简洁部署</td>
+</tr>
+</tbody></table>
+<h3 id="接口IP必须等于下发网关吗"><a href="#接口IP必须等于下发网关吗" class="headerlink" title="接口IP必须等于下发网关吗"></a>接口IP必须等于下发网关吗</h3><p><strong>全局池的接口地址与<code>gateway-list</code>不是同一个配置项。</strong> 直连请求通常按接收接口所在网段匹配全局池；下发的默认网关来自该池的<code>gateway-list</code>。两者可以不相同，但实际网关必须存在且可用。</p>
+<h4 id="把1-1-1-1改为1-1-1-254"><a href="#把1-1-1-1改为1-1-1-254" class="headerlink" title="把1.1.1.1改为1.1.1.254"></a>把1.1.1.1改为1.1.1.254</h4><p>先确认初始组已成功，再停止客户端使用旧租约，执行本组变更：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">undo ip address 1.1.1.1 255.255.255.0</span><br><span class="line">ip address 1.1.1.254 255.255.255.0</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>全局池仍是1.1.1.0&#x2F;24，因此新申请仍可匹配NH；获取到的掩码仍是255.255.255.0，<strong>网关仍为池内配置的1.1.1.1，不会自动变为.254</strong>。如果实验网络中没有其他设备承担1.1.1.1，客户端即使拿到租约，也无法通过该网关转发远端流量。</p>
+<p>应分别检查租约中的网关、ping 1.1.1.254、ping 1.1.1.1。接口新地址也必须避免与已租出的地址冲突，测试前检查并排除它；不要把“命令接受了”当作地址一定没有冲突。恢复时删除.254并重新配置1.1.1.1，确认池内网关与实际接口重新一致，再更新客户端租约。</p>
+<h4 id="把接口改为3-3-3-1"><a href="#把接口改为3-3-3-1" class="headerlink" title="把接口改为3.3.3.1"></a>把接口改为3.3.3.1</h4><p>这一组先恢复初始配置，再独立把GE0&#x2F;0&#x2F;0地址改成3.3.3.1&#x2F;24，池NH仍保留1.1.1.0&#x2F;24，不增加中继或其他地址池。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">undo ip address 1.1.1.1 255.255.255.0</span><br><span class="line">ip address 3.3.3.1 255.255.255.0</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>在该直连场景中，请求不再匹配1.1.1.0&#x2F;24池，因此不能从NH得到新的正常租约。客户端界面可能仍显示旧地址，也可能自行配置链路本地地址，均不代表NH成功分配了3.3.3.0&#x2F;24地址。应从抓包、新租约和池分配记录判断，而不是只看PC当前有无IP。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_s/en/content/s/18_edesk_pc_fails_to_obtain_an_ip_address/edesk_pc_fails_to_obtain_an_ip_address_edesk003.html">华为DHCP基础配置检查</a></p>
+<p>恢复1.1.1.1&#x2F;24后再续租。若确实要使用3.3.3.0&#x2F;24，就应建立匹配的池并配置真实网关，而不是只改物理接口。</p>
+<h4 id="多接口能否共用一个全局池"><a href="#多接口能否共用一个全局池" class="headerlink" title="多接口能否共用一个全局池"></a>多接口能否共用一个全局池</h4><p><code>dhcp select global</code>不是把某个名字的池强行绑定给所有接口，而是使能全局池选池。多个不同三层网段应有相应池；多个接入口若属于同一个子网，更合适的做法是汇聚在同一VLAN，由一个VLANIF或网关接口处理。</p>
+<p>不要在普通路由器两个独立三层物理接口上直接配置同一重叠子网来“共享池”，很多平台会拒绝重叠地址配置，且会破坏正常选路。跨三层集中分配则使用中继，让服务器根据giaddr为不同客户端网段选池，后文给出完整例子。</p>
+<h3 id="三层交换机实验"><a href="#三层交换机实验" class="headerlink" title="三层交换机实验"></a>三层交换机实验</h3><p>两台PC接SW1，交换机本身通过VLANIF提供网关和DHCP。补充接线为PC1接GE0&#x2F;0&#x2F;1，PC2接GE0&#x2F;0&#x2F;2。下列两套配置各自从新建实验开始，不能同时把同一组PC端口既加入VLAN1又加入VLAN10。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-switch.png" alt="三层交换机通过VLANIF为两个客户端提供地址"></p>
+<p style="text-align: center;"><small>图 3 三层交换机实验接线</small></p>
+
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1全局池</button><button type="button" class="tab">SW1接口池</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 1</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 1</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">ip pool NH</span><br><span class="line">network 1.1.1.0 mask 255.255.255.0</span><br><span class="line">gateway-list 1.1.1.1</span><br><span class="line">dns-list 8.8.8.8</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 1</span><br><span class="line">ip address 1.1.1.1 255.255.255.0</span><br><span class="line">dhcp select global</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">interface Vlanif 10</span><br><span class="line">ip address 2.2.2.1 255.255.255.0</span><br><span class="line">dhcp select interface</span><br><span class="line">dhcp server dns-list 8.8.8.8</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>左侧标签使用VLANIF1加全局池，分配1.1.1.0&#x2F;24，网关1.1.1.1；右侧标签使用VLANIF10的接口池，分配2.2.2.0&#x2F;24，网关2.2.2.1，DNS均为8.8.8.8。</p>
+<p>路由器用三层物理口接收请求，交换机通常先把二层端口划入VLAN，再通过对应VLANIF处理DHCP。只配置VLANIF10、不把PC端口加入VLAN10，不能完成该实验；VLANIF还需有Up的成员链路。</p>
+<p>支持二三层物理口切换的型号，也可以在支持的端口使用<code>undo portswitch</code>转成三层口，再按路由器方式配置接口池。并非所有S5700镜像或端口都支持，不能在普通二层端口上强行配置IP。</p>
+<p>两套分别验证PC地址和网关、<code>display ip interface brief</code>、<code>display vlan</code>与<code>display ip pool</code>。切换方案时恢复对应端口VLAN和客户端租约，避免把上一组地址误认为本组结果。</p>
+<h2 id="DHCP报文"><a href="#DHCP报文" class="headerlink" title="DHCP报文"></a>DHCP报文</h2><h3 id="从封装看DORA"><a href="#从封装看DORA" class="headerlink" title="从封装看DORA"></a>从封装看DORA</h3><p>初次无地址的客户端通常按Discover、Offer、Request、ACK四阶段完成获取。以太网承载IP，IP承载UDP，再承载DHCP报文；客户端端口68，服务器端口67。中继与服务器之间通常使用UDP 67到67，不应把所有链路都套成68到67。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-summary-v2.png" alt="同一事务的Discover、Offer、Request和ACK报文"></p>
+<p style="text-align: center;"><small>图 4 DHCP四阶段抓包样例</small></p>
+
+<p>图4显示同一Transaction ID的四个报文：客户端初始请求使用0.0.0.0到255.255.255.255，样例服务器2.2.2.1向2.2.2.254单播Offer与ACK。这是某次读图样例，<strong>不代表上面实验一定分配2.2.2.254，也不代表所有终端都收到单播回应</strong>。</p>
+<h3 id="Discover与Offer看什么"><a href="#Discover与Offer看什么" class="headerlink" title="Discover与Offer看什么"></a>Discover与Offer看什么</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-discover.png" alt="Discover的源目的地址、UDP端口与DHCP字段"></p>
+<p style="text-align: center;"><small>图 5 Discover字段样例</small></p>
+
+<p>Discover中客户端尚无可用地址，因此源IP是0.0.0.0，初始发现目的IP为255.255.255.255，二层目的MAC通常是广播。正确的受限广播地址是四段255。图5还应看UDP 68→67、事务ID、客户端硬件地址CHADDR、广播标志和Option 53，不要只看报文列表的名称。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-offer.png" alt="Offer中的建议地址、网关DNS与三个租约时间参数"></p>
+<p style="text-align: center;"><small>图 6 Offer中的网络配置与租约</small></p>
+
+<p>图6的<code>Your (client) IP address</code>即yiaddr，为2.2.2.254；Option 1是255.255.255.0掩码，Option 3是2.2.2.1网关，Option 6是8.8.8.8 DNS。Option 54标识服务器；报文源IP、下发网关和服务器标识是相关但不能随意混为一谈的字段，中继场景尤其要分清。</p>
+<p>Offer是服务器提出的配置建议，不等于客户端已经完成租约确认。样例<code>flags=0x0000</code>并以单播返回，但服务器也可依据客户端广播标志、ciaddr、giaddr等条件广播或向中继发送回应；不能机械背成“Offer、ACK总是单播”。<a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc2131.html#section-4.1">RFC 2131回应规则</a></p>
+<h3 id="为什么还要Request"><a href="#为什么还要Request" class="headerlink" title="为什么还要Request"></a>为什么还要Request</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-request.png" alt="选择阶段Request中的Requested IP与Server Identifier"></p>
+<p style="text-align: center;"><small>图 7 客户端确认选择的服务器与地址</small></p>
+
+<p>图7中Option 50请求2.2.2.254，Option 54选择2.2.2.1服务器。初次选择阶段的Request仍通常是0.0.0.0到广播地址。</p>
+<p><strong>已经收到地址，为什么还要确认？</strong> 因为客户端可能收到多个Offer，需要明确选择某个服务器提出的租约，让选中的服务器确认分配，其他服务器也能知道自己的提议没有被选择。Offer本身不能替代最终ACK。</p>
+<p><strong>为什么采用广播而不是只向选中的服务器单播？</strong> 在初次选择阶段，广播能同时通知其他参与回应的服务器，客户端也还没有正式完成所选地址的配置。续租阶段客户端已在使用地址，则常向原服务器单播Request；“Request都是广播”同样不准确。</p>
+<h3 id="ACK与其他消息类型"><a href="#ACK与其他消息类型" class="headerlink" title="ACK与其他消息类型"></a>ACK与其他消息类型</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-ack.png" alt="ACK确认地址以及掩码网关DNS和租约选项"></p>
+<p style="text-align: center;"><small>图 8 ACK确认样例</small></p>
+
+<p>ACK确认租约并携带客户端所需参数。图8的yiaddr和网关与Offer对应，但不能简单说两报文“完全相同”：消息类型不同，服务器还需针对实际请求给出确认结果。客户端应使用最终ACK中有效的参数，并处理地址冲突检测等步骤。</p>
+<p style="text-align: center;"><small>表 3 Option 53标识的八类DHCP消息</small></p>
+
+<table>
+<thead>
+<tr>
+<th>报文类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DHCP DISCOVER</td>
+<td>客户端广播寻找DHCP服务器。</td>
+</tr>
+<tr>
+<td>DHCP OFFER</td>
+<td>服务器响应Discover，提出地址与配置信息。</td>
+</tr>
+<tr>
+<td>DHCP REQUEST</td>
+<td>客户端请求确认配置或续租；是否广播取决于所处阶段。</td>
+</tr>
+<tr>
+<td>DHCP ACK</td>
+<td>服务器对Request等请求的确认响应。</td>
+</tr>
+<tr>
+<td>DHCP NAK</td>
+<td>服务器拒绝客户端的配置请求，客户端需按状态重新获取。</td>
+</tr>
+<tr>
+<td>DHCP RELEASE</td>
+<td>客户端通知服务器释放地址。</td>
+</tr>
+<tr>
+<td>DHCP DECLINE</td>
+<td>客户端发现地址冲突后通知服务器，放弃该地址并重新申请。</td>
+</tr>
+<tr>
+<td>DHCP INFORM</td>
+<td>已有地址的客户端请求其他配置参数，不是重新申请一个地址。</td>
+</tr>
+</tbody></table>
+<p>Option 53是消息类型选项，不能把选项编号53当成“报文类型值始终为53”。服务器给Inform返回配置，也不等于为该客户端新建一次动态地址租约。</p>
+<h3 id="续租、重绑定与到期"><a href="#续租、重绑定与到期" class="headerlink" title="续租、重绑定与到期"></a>续租、重绑定与到期</h3><p style="text-align: center;"><small>表 4 一天租约的时间线样例</small></p>
+
+<table>
+<thead>
+<tr>
+<th>时点</th>
+<th>样例数值</th>
+<th>客户端行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Lease</td>
+<td>86400秒，1天</td>
+<td>本次地址使用期限</td>
+</tr>
+<tr>
+<td>T1</td>
+<td>43200秒，12小时，租约50%</td>
+<td>通常向原服务器单播Request申请续租</td>
+</tr>
+<tr>
+<td>T2</td>
+<td>75600秒，21小时，租约87.5%</td>
+<td>原服务器未成功续租时，广播Request进行重绑定</td>
+</tr>
+<tr>
+<td>租约到期</td>
+<td>24小时</td>
+<td>未续租成功则停止使用该地址，重新获取</td>
+</tr>
+</tbody></table>
+<p>T1、T2通常按上述比例设置，也可以由服务器选项明确下发。获得ACK后会重新计算租约；到期前可能多次重试，不是只发送一条请求就静等失效。重绑定允许其他合适的服务器回应，但不表示任意一台完全不掌握该租约的服务器都应无条件ACK。</p>
+<p>客户端初次获取、续租和重绑定处于不同状态，因此源IP、目的IP及Request选项组合会变化。抓包时先看客户端状态，再判断单播还是广播，不能把DORA图套到所有阶段。</p>
+<h3 id="排除地址、固定绑定和租期"><a href="#排除地址、固定绑定和租期" class="headerlink" title="排除地址、固定绑定和租期"></a>排除地址、固定绑定和租期</h3><p>以下是两种地址池的可选参数示例。使用对应实验已有地址池，MAC必须换成目标客户端的实际值；不需要固定绑定时不要盲目加入绑定行。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">全局池NH</button><button type="button" class="tab">接口池GE0/0/1</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">ip pool NH</span><br><span class="line">excluded-ip-address 1.1.1.100 1.1.1.110</span><br><span class="line">static-bind ip-address 1.1.1.50 mac-address 5489-9800-0011</span><br><span class="line">lease day 0 hour 2</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">dhcp server excluded-ip-address 2.2.2.100 2.2.2.110</span><br><span class="line">dhcp server static-bind ip-address 2.2.2.50 mac-address 5489-9800-0022</span><br><span class="line">dhcp server lease day 0 hour 2</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>排除范围用于保留手工配置地址；固定绑定使指定客户端获得固定IP，两者用途不同。完整租期语法为<code>lease &#123; day &lt;day&gt; [ hour &lt;hour&gt; [ minute &lt;minute&gt; ] ] | unlimited &#125;</code>，接口池加<code>dhcp server</code>前缀。示例2小时用于说明租期选择，<code>unlimited</code>表示无限租期，不适合需要及时回收的流动终端。</p>
+<p>默认1天是本篇所用VRP配置语境的常见缺省值，并不是DHCP协议强制所有实现都用1天。改变租期通常影响后续协商，不能认为正在使用的全部旧租约立刻按新值到期。</p>
+<h3 id="地址池查询与排错"><a href="#地址池查询与排错" class="headerlink" title="地址池查询与排错"></a>地址池查询与排错</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">display ip pool</span><br><span class="line">display ip pool name NH</span><br><span class="line">display ip pool name NH used</span><br><span class="line">display ip pool name NH conflict</span><br><span class="line">display ip pool name NH expired</span><br><span class="line">display dhcp server database</span><br><span class="line">display dhcp server statistics</span><br><span class="line">display ip pool import all</span><br><span class="line">display dhcp server configuration</span><br></pre></td></tr></table></figure>
+
+<p><code>used</code>查看已使用地址，<code>conflict</code>查看冲突地址，<code>expired</code>查看过期记录。接口池用<code>display ip pool interface &lt;interface-pool-name&gt;</code>查询，名称以设备列出的池名为准；支持的版本也能在池名后指定起止地址或<code>all</code>等筛选项。</p>
+<p>数据库查询显示保存路径，统计查询显示收发计数，配置查询用来核对服务器实际参数；<code>display ip pool import all</code>在支持此命令的版本上查看自动导入的DNS等信息，不是“查看所有租约”。部分命令随VRP版本不同，应以<code>display dhcp server ?</code>和设备帮助为准。</p>
+<h2 id="DHCP中继"><a href="#DHCP中继" class="headerlink" title="DHCP中继"></a>DHCP中继</h2><h3 id="为什么跨网段需要中继"><a href="#为什么跨网段需要中继" class="headerlink" title="为什么跨网段需要中继"></a>为什么跨网段需要中继</h3><p>无中继时，客户端与服务器位于同一二层广播域，Discover能够直接到达服务器。跨三层后，路由器不会把255.255.255.255广播像普通单播一样转发到远端服务器，需要客户端网关承担DHCP Relay。</p>
+<p>中继接收客户端广播，把请求转发到指定服务器，并在首次中继时填入客户端侧接口地址giaddr。服务器据此识别客户端网段、选择地址池，再把回应送回中继，由中继交付客户端。之后Request与ACK也经过相应转发，并不是服务器把客户端租到服务器互联网段。</p>
+<h3 id="中继实验完整配置"><a href="#中继实验完整配置" class="headerlink" title="中继实验完整配置"></a>中继实验完整配置</h3><p>下面是为复现中继命令补充的独立地址方案，不继承前面R1双池实验。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-relay.png" alt="PC1经R1中继向R2申请192.168.10.0网段地址"></p>
+<p style="text-align: center;"><small>图 9 跨三层DHCP中继实验</small></p>
+
+<p>PC1接R1 GE0&#x2F;0&#x2F;0，该接口192.168.10.1&#x2F;24是客户端网关；R1 GE0&#x2F;0&#x2F;1为10.0.12.1&#x2F;30，与R2 GE0&#x2F;0&#x2F;0的10.0.12.2&#x2F;30相连。R2为服务器，全局池分配192.168.10.0&#x2F;24，DNS使用8.8.8.8。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">R1中继</button><button type="button" class="tab">R2服务器</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R1</span><br><span class="line">dhcp enable</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 192.168.10.1 255.255.255.0</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select relay</span><br><span class="line">dhcp relay server-ip 10.0.12.2</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 10.0.12.1 255.255.255.252</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R2</span><br><span class="line">dhcp enable</span><br><span class="line">ip pool REMOTE</span><br><span class="line">network 192.168.10.0 mask 255.255.255.0</span><br><span class="line">gateway-list 192.168.10.1</span><br><span class="line">dns-list 8.8.8.8</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.2 255.255.255.252</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select global</span><br><span class="line">quit</span><br><span class="line">ip route-static 192.168.10.0 255.255.255.0 10.0.12.1</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>R1的中继必须配置在客户端所在的GE0&#x2F;0&#x2F;0，不能只在朝向服务器的互联口启用。R2虽然从10.0.12.2所在接口收到请求，但根据giaddr&#x3D;192.168.10.1选择REMOTE池；R2到192.168.10.0&#x2F;24的静态路由保证能把回应送回R1，也保证后续对该网段的正常通信路径。</p>
+<p>先在R1 ping 10.0.12.2，R2核对到192.168.10.1的路由，然后让PC1启用DHCP。客户端侧应能看到广播发现和选择请求，互联链路上则重点看中继单播、giaddr和服务器返回。PC1预期获得192.168.10.0&#x2F;24中的可用地址及网关192.168.10.1，而非10.0.12.0&#x2F;30地址。</p>
+<p>验收不能只看PC1显示IP：查看R2的<code>display ip pool name REMOTE used</code>，检查PC1掩码、网关、DNS，并测试PC1到192.168.10.1和10.0.12.2的往返。失败时依次查客户端侧广播是否到R1、R1是否把请求送到R2、R2是否选池、回应能否回到giaddr，最后查中继交付客户端这一段。</p>
+<h3 id="多服务器的指定方式"><a href="#多服务器的指定方式" class="headerlink" title="多服务器的指定方式"></a>多服务器的指定方式</h3><p>除接口下直接指定<code>dhcp relay server-ip</code>外，支持服务器组的VRP版本可使用下列方式。它是服务器选择方法的替代，不与前面的单服务器配置无条件叠加：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">dhcp enable</span><br><span class="line">dhcp server group DHCP-GROUP</span><br><span class="line">dhcp-server 10.0.12.2 0</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">dhcp select relay</span><br><span class="line">dhcp relay server-select DHCP-GROUP</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>服务器组可加入多个已规划的服务器，索引和命令支持范围以设备帮助为准；原有直接指定方式应先按对应版本清理或在新组中单独测试。多个服务器必须协调地址范围和租约，不能各自无约束分配同一批地址。本篇华为中继服务器配置采用全局池，不用服务器互联口的接口池替代客户端远端网段池。</p>
+<h2 id="DHCP-Snooping"><a href="#DHCP-Snooping" class="headerlink" title="DHCP Snooping"></a>DHCP Snooping</h2><h3 id="信任功能与绑定分析"><a href="#信任功能与绑定分析" class="headerlink" title="信任功能与绑定分析"></a>信任功能与绑定分析</h3><p>DHCP Snooping在接入侧区分可信服务器方向，并侦听DHCP交互，记录客户端IP、MAC、VLAN、接口和租约等绑定信息。它既用于限制伪造服务器回应，也为后续ARP检查、IPSG提供依据。</p>
+<p>它通常部署在交换机的二层转发路径上，<strong>三层交换机同样可以在支持的二层端口&#x2F;VLAN上运行Snooping</strong>，不是只有名为“二层交换机”的设备才可以。具体型号或eNSP镜像可能只实现部分命令，应先核对功能支持范围。</p>
+<p style="text-align: center;"><small>表 5 绑定信息示意</small></p>
+
+<table>
+<thead>
+<tr>
+<th>MAC</th>
+<th>IP</th>
+<th>Lease Time</th>
+<th>VLAN-ID</th>
+<th>接口</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MAC-A</td>
+<td>IP-A</td>
+<td>剩余有效租期</td>
+<td>10</td>
+<td>对应接入端口</td>
+</tr>
+<tr>
+<td>MAC-B</td>
+<td>IP-B</td>
+<td>剩余有效租期</td>
+<td>10</td>
+<td>对应接入端口</td>
+</tr>
+</tbody></table>
+<p>这张表表示知识结构，不是实际学习结果。静态IP终端未必有动态DHCP绑定，启用依赖绑定的检查前，需要规划适用的静态绑定或例外，否则可能阻断合法业务。</p>
+<h3 id="基础Snooping配置与合法服务器方向"><a href="#基础Snooping配置与合法服务器方向" class="headerlink" title="基础Snooping配置与合法服务器方向"></a>基础Snooping配置与合法服务器方向</h3><p>本组R1为合法DHCP服务器，地址192.168.0.1&#x2F;24；SW1 GE0&#x2F;0&#x2F;1连接R1，GE0&#x2F;0&#x2F;2接PC1，GE0&#x2F;0&#x2F;3接测试端PC2。三口都在VLAN10。PC2只用于隔离实验的功能验证，不接入真实用户网络。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-snooping.png" alt="合法服务器方向为Trusted，客户端方向为Untrusted"></p>
+<p style="text-align: center;"><small>图 10 Snooping信任边界与接入端口</small></p>
+
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">R1服务器</button><button type="button" class="tab">SW1基础信任</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R1</span><br><span class="line">dhcp enable</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 192.168.0.1 255.255.255.0</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select interface</span><br><span class="line">dhcp server dns-list 8.8.8.8</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">dhcp snooping enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">dhcp snooping enable</span><br><span class="line">dhcp snooping trusted</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>服务器方向设Trusted，普通终端方向保持Untrusted；在相应作用域使能Snooping后，来自非信任口的非法服务器回应应被过滤。不能把全部端口改成Trusted，否则失去这层边界。也不能把真正的服务器上联漏设为Trusted，再把所有客户端都拿不到地址当作“防护正常”。</p>
+<p>先只启用合法服务器，让PC1重新获取地址，查看绑定与报文统计。随后在隔离测试条件下比较可信与非可信方向的服务器回应是否被转发；抓包和丢弃计数应能证明过滤位置，而不仅是一次获取失败。</p>
+<h3 id="防止仿冒DHCP服务器"><a href="#防止仿冒DHCP服务器" class="headerlink" title="防止仿冒DHCP服务器"></a>防止仿冒DHCP服务器</h3><p>仿冒服务器会给客户端错误网关、DNS或地址。普通DHCP客户端不能仅凭收到Offer就证明服务器可信；Snooping把这一判断移到接入交换机的信任边界。</p>
+<p>例如合法方向宣告192.168.0.1服务器，测试端宣告192.168.0.2服务器，从非信任接入口进入的服务器回应应被丢弃。真正选择谁，仍要看作用域和过滤是否生效；IP号码本身不是合法性的证明。</p>
+<h3 id="防止地址耗尽的检查边界"><a href="#防止地址耗尽的检查边界" class="headerlink" title="防止地址耗尽的检查边界"></a>防止地址耗尽的检查边界</h3><p>攻击者大量申请地址可能耗尽地址池。源MAC与DHCP CHADDR一致性检查可拒绝“以太网源MAC&#x3D;A，但CHADDR反复写B、C、D”的不一致请求；正常源MAC&#x3D;B、CHADDR&#x3D;B的报文则能通过这项检查。</p>
+<p>但<strong>检查一致不等于能挡住所有地址耗尽</strong>。如果两者被同时一致伪造，仍需结合设备支持的请求速率限制、用户数量限制等措施，不能把一条检查命令当成完整防御。</p>
+<h3 id="中间人防护与IPSG分工"><a href="#中间人防护与IPSG分工" class="headerlink" title="中间人防护与IPSG分工"></a>中间人防护与IPSG分工</h3><p>ARP中间人场景中，错误的IP&#x2F;MAC映射会使PC或服务器把流量交给错误终端。Snooping收集真实DHCP绑定，ARP检测功能再用它检查ARP中的源IP&#x2F;MAC等关系，不匹配的报文可被丢弃。<strong>仅启用Snooping侦听不等于自动启用所有ARP检测。</strong></p>
+<p>IPSG针对进入接入口的IP报文，按绑定中的IP、MAC、VLAN和端口等支持字段检查来源，防止测试端冒用另一个用户IP。ARP检测关注ARP报文，IPSG关注IP报文，不能互相替代。</p>
+<h3 id="四种检查方式的完整交换机配置"><a href="#四种检查方式的完整交换机配置" class="headerlink" title="四种检查方式的完整交换机配置"></a>四种检查方式的完整交换机配置</h3><p>下面四个标签共享前面R1服务器及图10接线，各自从新建SW1配置开始：基础信任、再加CHADDR检查、再加ARP检测、或再加IPSG。它们是四种独立配置快照，不要求依次全部叠加。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1基础信任</button><button type="button" class="tab">SW1检查CHADDR</button><button type="button" class="tab">SW1检查ARP</button><button type="button" class="tab">SW1启用IPSG</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">dhcp snooping enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">dhcp snooping enable</span><br><span class="line">dhcp snooping trusted</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">dhcp snooping enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">dhcp snooping enable</span><br><span class="line">dhcp snooping trusted</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">dhcp snooping check dhcp-chaddr enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">dhcp snooping check dhcp-chaddr enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">dhcp snooping enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">dhcp snooping enable</span><br><span class="line">dhcp snooping trusted</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">arp dhcp-snooping-detect enable</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">dhcp enable</span><br><span class="line">dhcp snooping enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">dhcp snooping enable</span><br><span class="line">dhcp snooping trusted</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">dhcp snooping enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">ip source check user-bind enable</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">ip source check user-bind enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p><code>arp dhcp-snooping-detect enable</code>是此处保留的旧VRP平台命令，其他系列可能使用不同ARP检测功能及作用域。<code>dhcp snooping check dhcp-chaddr enable</code>、接口级Snooping与IPSG也以镜像支持为前提；不支持时不要替换成含义不同的命令再宣称完成同一检查。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/info-finder/encyclopedia/en/detail?action=queryEntityDetail&keyword=DHCP+Snooping">华为DHCP Snooping说明</a></p>
+<p>每组先让合法PC获得租约并确认绑定，再验证所加检查。CHADDR组观察一致性不符时的丢弃计数；ARP检测组观察异常ARP的处理；IPSG组观察源IP&#x2F;MAC&#x2F;接口与绑定不符时的IP报文处理。正常匹配流量也必须作为对照，否则“全部丢弃”不能算成功。</p>
+<p>结束某组时恢复到对应基础配置，再重新获取租约；不要带着上一组清空的绑定直接启用IPSG。重启后动态绑定是否恢复也取决于保存机制与平台配置，应纳入恢复测试。</p>
+<h3 id="Snooping相关查询"><a href="#Snooping相关查询" class="headerlink" title="Snooping相关查询"></a>Snooping相关查询</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">display dhcp snooping</span><br><span class="line">display dhcp snooping configuration</span><br><span class="line">display user-bind static</span><br><span class="line">display dhcp snooping user-bind all</span><br><span class="line">display dhcp snooping statistics</span><br></pre></td></tr></table></figure>
+
+<p>分别核对运行状态、作用域和Trusted端口、人工静态绑定、动态绑定及收发统计。动态绑定要与PC当前IP&#x2F;MAC、VLAN和实际接入口一致；不能把静态表为空直接解释成动态学习失败。</p>
+<h2 id="DHCP规划"><a href="#DHCP规划" class="headerlink" title="DHCP规划"></a>DHCP规划</h2><h3 id="服务器与地址范围"><a href="#服务器与地址范围" class="headerlink" title="服务器与地址范围"></a>服务器与地址范围</h3><p>普通简单接入网可让一个VLAN由一个明确的合法地址分配体系服务，并在接入侧配置Snooping；跨网段则由正确的网关中继到指定服务器。做高可用时可以存在多个经过协调的服务器，不能机械规定“一个VLAN绝对只能有一台服务器”。</p>
+<p>客户端可能收集多个Offer后选择，具体选择策略与实现有关，不能保证始终选择第一个回应。因此应通过正确的服务器规划、池范围协调、中继与信任边界控制来源，而不是只调整回应先后。<a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc2131.html#section-3.1">RFC 2131地址获取过程</a></p>
+<p>动态分配、固定绑定和手工静态地址应统一登记。例如192.168.1.0&#x2F;24用作员工网，192.168.1.10已固定给DNS服务器，就需要从动态范围中排除。网关、基础设施和保留地址也要按实际规划处理，避免同时被分配给终端。</p>
+<h3 id="租期与其他网络参数"><a href="#租期与其他网络参数" class="headerlink" title="租期与其他网络参数"></a>租期与其他网络参数</h3><p>咖啡厅、机场等终端流动性大，可考虑2小时等较短租期，以便离线后及时回收；办公区在线时间长，可以用1天或更长。数值是规划例子，不是所有网络的强制标准。</p>
+<p>短租期提高回收速度，但增加续租交互；长租期减少更新频率，却可能让离线地址较晚释放。应结合地址池容量、同时在线人数、用户停留时间及故障恢复需求确定。</p>
+<p>除了IP，还要规划掩码、网关、DNS和需要的域名参数。把某地址填进DNS选项，不会让该地址自动变成DNS服务器；相应服务及网络路径必须已经存在。</p>
+<h3 id="更换地址池怎样减少断网感知"><a href="#更换地址池怎样减少断网感知" class="headerlink" title="更换地址池怎样减少断网感知"></a>更换地址池怎样减少断网感知</h3><p><strong>先准备新地址资源，锁定旧池的新分配，再利用交接班、下班后的空闲时间分批迁移，最后在夜间窗口处理剩余用户。</strong> 这样可以减少工作时间内的集中掉线，但地址改变后，原有TCP会话仍可能中断。</p>
+<h4 id="先准备新池或子地址池"><a href="#先准备新池或子地址池" class="headerlink" title="先准备新池或子地址池"></a>先准备新池或子地址池</h4><p>不要先删旧池再建新池。先把新网段的网关、去回程路由、DNS、ACL、NAT以及Snooping&#x2F;IPSG依赖准备好，并用少量测试终端确认能获取新参数、访问实际业务。</p>
+<p>设备支持子地址池或多地址段管理时，可以先增加新的子地址池，为后续迁移预留资源；不支持时，就采用设备支持的独立新池和对应选池策略。<strong>新增子地址池只是准备了地址资源，不会把在线终端的旧IP自动改成新IP。</strong> 还要确认新请求能选中新资源，以及每个新网段都有正确的网关和路由。不能仅凭同处一个VLAN，就认定两个网段的客户端都能正常通信。</p>
+<p>这里的“子地址池”指设备支持的地址池分层管理能力，不是随意重复执行<code>network</code>命令。前面的eNSP AR&#x2F;S5700实验没有验证此能力，因此不把其他平台的子池命令直接套进原配置。</p>
+<p>如果准备缩短租期，要提前操作，并等待旧客户端通过续租取得新租期。只修改服务器上的租期，不会立即改变已经下发的旧租约。</p>
+<h4 id="用lock控制旧池的新分配"><a href="#用lock控制旧池的新分配" class="headerlink" title="用lock控制旧池的新分配"></a>用lock控制旧池的新分配</h4><p>命令拼写是<code>lock</code>。但“锁定后会不会影响续租”必须按设备说明区分。例如NetEngine 8000 V800R023C00SPC500的地址池管理中：</p>
+<ul>
+<li><code>lock</code>：不再给新用户分配地址，仍处理已有用户的续租，适合先保留老用户业务、阻止新用户继续进入旧池。</li>
+<li><code>lock drain</code>：不再给新用户分配地址，并丢弃旧池在线用户的续租报文，用于逐步排空旧池。未续租成功的终端最终会到期停用旧地址，因此这一步要配合迁移窗口。</li>
+</ul>
+<p>所以，<strong>普通lock可以控制新增，不能保证旧池会自然清空</strong>：老用户如果持续续租，就可能一直留在旧池。采用drain时也不是立即踢掉全部用户，而是停止续租、等待相应租约和接入状态变化。上述行为及配置流程见<a target="_blank" rel="noopener" href="https://support.huawei.com/enterprise/zh/doc/EDOC1100335703/74f2b7f3#ZH-CN_TASK_0172373779">华为IPv4地址池锁定说明</a>。其他系列不能未经核对就照搬这一行为。</p>
+<p>锁定前先确认新资源已进入正确的分配策略；否则旧池停发、新池又选不中，新上线用户就会拿不到地址。锁定后分别用“已有租约客户端”和“新申请客户端”验证续租、选池及业务，不能只看配置里出现了<code>lock</code>。</p>
+<h4 id="利用交接班和下班时间分批迁移"><a href="#利用交接班和下班时间分批迁移" class="headerlink" title="利用交接班和下班时间分批迁移"></a>利用交接班和下班时间分批迁移</h4><p>交接班可以作为分批切换的时机：先确认上一班的业务已经交接，再让这一批终端重新接入或重新获取地址，核对新IP、网关和业务。接班人员正在使用的终端继续保留，避免一次操作影响两班人员。共用且持续在线的工作站，也不能因为人员交班就被认定为已经下线。</p>
+<p>下班后迁移普通办公终端，对人的影响通常更小。不过，<strong>人员离开不等于设备已经释放租约</strong>，电脑可能仍在线，关机也未必发送Release。应检查旧池租约和实际在线记录，单独确认加班、值班、远程连接以及监控、打印等持续运行设备。</p>
+<p>每批迁移都按“重新获取地址→检查新租约→测试网关和DNS→验证业务”的顺序验收。发现新网段业务不通，先停止扩大范围，保留旧网关和旧路径用于回退。</p>
+<h4 id="夜间用cut-access-user处理剩余会话"><a href="#夜间用cut-access-user处理剩余会话" class="headerlink" title="夜间用cut access-user处理剩余会话"></a>夜间用cut access-user处理剩余会话</h4><p>到了约定的夜间维护窗口，再检查仍占用旧地址的用户。对于设备实际管理的接入会话，可以按用户名、IP、MAC或用户ID等支持条件，使用<code>cut access-user</code>让目标用户强制下线，再观察重新接入、认证及地址分配。夜间只是选择低业务时段，命令本身不会自动等到晚上执行。</p>
+<p><code>cut access-user</code>的作用是<strong>断开接入会话，会中断对应用户的业务</strong>。它不是通用的“清空DHCP租约并立即换IP”命令，也不能保证普通DHCP终端被断开后一定放弃本地旧租约。华为WLAN AC V200R019C00的命令说明将其放在AAA视图；其他接入平台的视图和筛选参数应按本机版本核对，不能直接当作前面R1上的通用DHCP命令。<a target="_blank" rel="noopener" href="https://support.huawei.com/enterprise/en/doc/EDOC1100096312/7746e01e/cut-access-user">华为cut access-user命令说明</a></p>
+<p>操作前先核对在线用户，按本批名单定向处理；不要直接把全部用户一起断开。若终端重新接入后仍请求旧IP，需要继续检查客户端租约状态、服务器回应和选池策略；普通DHCP终端可在维护窗口内按终端支持的方式释放、重新获取租约。单纯删除服务器记录不等于客户端已经停止使用旧地址。</p>
+<p>最后确认旧池租约、旧接入会话及静态IP依赖都已处理，新网段业务也已通过验收，再删除旧池、旧网关和旧策略。若需要回退，应恢复旧池分配或解除锁定，并保留旧网络的可达性；仅解锁地址池不会自动把已经迁到新网段的终端改回去。</p>
+<div class="note info simple"><p>说明：这套安排的重点是“新资源先就绪、旧池控制新增、按人员和业务分批迁移、夜间处理剩余会话”。减少的是工作时段的影响，不能把强制下线或网段变更写成完全无感。</p>
+</div>
+
+<h2 id="重点回顾与面试回答"><a href="#重点回顾与面试回答" class="headerlink" title="重点回顾与面试回答"></a>重点回顾与面试回答</h2><p>以下按本篇实验与思考整理，便于把结果连同原因一起说明。</p>
+<h3 id="DHCP怎样完成初次地址获取"><a href="#DHCP怎样完成初次地址获取" class="headerlink" title="DHCP怎样完成初次地址获取"></a>DHCP怎样完成初次地址获取</h3><p>客户端通常先广播Discover寻找服务器，服务器用Offer提出配置，客户端通过Request选择服务器和地址，服务器再用ACK确认租约。服务器提供的不只是IP，还可以包括掩码、网关、DNS和租约。客户端68、服务器67是常用UDP端口；如果经过中继，还要区分中继与服务器间的67到67通信。</p>
+<h3 id="全局池和接口池的关键区别是什么"><a href="#全局池和接口池的关键区别是什么" class="headerlink" title="全局池和接口池的关键区别是什么"></a>全局池和接口池的关键区别是什么</h3><p>接口池从三层接口的IP和掩码确定地址范围，适合本地网段的简洁部署。全局池显式配置网段、网关、DNS等参数，再按请求来源选择合适的池，适合集中管理及中继场景。所以改接口IP与改客户端网关不是同一件事；我会同时检查选池条件和池中实际下发的参数。</p>
+<h3 id="Request为什么还要广播确认"><a href="#Request为什么还要广播确认" class="headerlink" title="Request为什么还要广播确认"></a>Request为什么还要广播确认</h3><p>Offer只是服务器的提议，客户端需要明确选择哪一份租约。初次选择阶段广播Request，并带上服务器标识与请求地址，能让选中和未选中的服务器都知道选择结果。但已经有地址后的续租通常向原服务器单播Request，不能说所有Request都必须广播。</p>
+<h3 id="DHCP中继靠什么选择远端地址池"><a href="#DHCP中继靠什么选择远端地址池" class="headerlink" title="DHCP中继靠什么选择远端地址池"></a>DHCP中继靠什么选择远端地址池</h3><p>客户端广播不能直接穿过三层网络，中继在客户端侧接收请求，填入giaddr并转发给指定服务器。服务器根据giaddr识别客户端网段，选择相应全局池，再把回应送回中继。因此配置中不仅要有中继服务器地址和正确地址池，还需要服务器到giaddr的回程。客户端网关一般是中继的客户端侧接口，不是远端服务器互联地址。</p>
+<h3 id="DHCP-Snooping能否直接解决所有仿冒问题"><a href="#DHCP-Snooping能否直接解决所有仿冒问题" class="headerlink" title="DHCP Snooping能否直接解决所有仿冒问题"></a>DHCP Snooping能否直接解决所有仿冒问题</h3><p>不能。它可以根据可信接口限制服务器回应，并生成客户端绑定表。CHADDR检查解决部分MAC字段不一致问题，ARP检测和IPSG再分别利用绑定检查ARP、IP报文。它们需要正确作用域、可信上联和有效绑定，还要照顾静态IP终端。排错时我会先验证合法业务通过，再看异常报文是否在预期位置被丢弃。</p>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-01-datacom-11-dhcp"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/01/2026-12-01-datacom-11-dhcp/">https://www.ghib6.com/2026/12/01/2026-12-01-datacom-11-dhcp/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/DHCP/">DHCP</a><a class="post-meta__tags" href="/tags/DHCP%E4%B8%AD%E7%BB%A7/">DHCP中继</a><a class="post-meta__tags" href="/tags/DHCP-Snooping/">DHCP Snooping</a><a class="post-meta__tags" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%9E%E9%AA%8C/">网络实验</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/2026/12/04/2026-12-04-datacom-12-layer2-security/" title="数通12：二层安全"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-12-isolate.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">数通12：二层安全</div></div><div class="info-2"><div class="info-item-1">两台电脑接在同一台交换机上，不代表它们应该互相访问；一台电脑填了合法IP，也不代表它就是合法用户。这一篇从二层转发中的安全隐患出发，依次看端口隔离、MAC地址漂移、IP Source Guard和ACL怎样解决不同问题，最后把访问控制放进一套完整网络中验证。 说明：命令按常见eNSP AR、S5700风格组织，型号和VRP版本会影响支持范围。图中未给出的互联地址、接入口和网关在实验中明确补充。以下是复现步骤和预期，并非本次已经运行的eNSP结果；各组实验独立，不混用前组配置。     二层网络的安全隐患交换机需要正常转发数据，也需要避免数据被非法截获或篡改。MAC欺骗和泛洪会影响转发表及未知单播处理，IP欺骗冒用其他终端身份，ARP欺骗改变邻居映射，DHCP欺骗则可能下发错误网关、DNS或地址。结果既可能是用户断网，也可能是流量被引向错误位置。 对应的防护包括端口隔离、端口安全、MAC地址漂移检测、风暴控制、端口限速、MAC地址表安全、DHCP Snooping和IPSG。它们检查的对象不同：端口隔离管本地端口之间的转发，MAC防漂移管学习位置，IPSG核对用户绑定，ACL按规则...</div></div></div></a><a class="pagination-related" href="/2026/11/30/2026-11-30-datacom-10-application/" title="数通10：应用层"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-30-datacom-10-topology.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通10：应用层</div></div><div class="info-2"><div class="info-item-1">浏览网页、备份配置、同步设备时间、远程登录路由器，看起来是不同的操作，背后都离不开应用层协议。前面的IP和路由负责找到目标，传输层负责把数据交给对应端口；到了应用层，双方才约定“请求什么、怎样回应、数据代表什么”。 这一篇按应用层作用、网页、文件传输、NTP、设备登录展开。配置部分以华为VRP常见命令为例，给出执行视图、角色、验证方法和具体注意事项。 说明：配图中的软件界面是设置示例，不是本篇实测记录。文中的设备地址和练习文件名用于补齐配置前提；以下操作与结果均为复现步骤及预期，尚未取得对应eNSP实测输出。不同设备型号、VRP版本和存储介质的命令可能不同，遇到不支持的命令须先用?核对。     应用层的作用应用程序怎样使用网络按TCP&#x2F;IP五层模型从下往上数，应用层是第五层。它为应用软件提供使用网络服务的接口，让两端应用能够通信、交换数据。浏览器发送网页请求、文件客户端上传配置，使用的协议和报文含义都在这一层约定。 HTTP、FTP、TFTP、SMTP、DNS属于应用层；下面依次是传输层、网络层、数据链路层和物理层。应用层处理的是应用数据，不能把它与“某个软件窗口”直...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/12/04/2026-12-04-datacom-13-spanning-tree/" title="数通13：二层防环"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-04</div><div class="info-item-2">数通13：二层防环</div></div><div class="info-2"><div class="info-item-1">为了避免一根线断了就断网，我们会给交换机增加备用链路。但以太网的冗余链路如果直接形成环路，广播和未知单播就可能反复绕行。生成树要做的事，是保留物理冗余，同时让当前的二层转发路径没有环路。 这一篇先看STP怎样选根、选端口，再看RSTP怎样加快收敛，最后用MSTP让不同VLAN使用不同的上联，并完成正常、断链和恢复三个阶段的验证。 说明：本文给出配置与预期，没有把未运行的eNSP实验写成实测结果。选举题按图中BID和等开销条件推导；综合实验补充的PC地址、域名及开销参数会明确说明。设备型号影响命令、实例数量和保护功能，操作前应核对镜像支持。     技术背景冗余为什么会变成环路环路可以来自有意部署的备份链路，也可以来自施工误接。交换机收到广播后向其他允许端口泛洪，帧绕环回来又会继续被转发，以太网帧也没有供交换机逐跳扣减的IP TTL。结果是链路带宽和设备资源被大量消耗。 同一个源MAC又可能从不同端口出现，MAC地址表的位置不断变化，形成地址漂移或震荡。广播风暴和MAC震荡会进一步影响正常业务，严重时造成中断。 防环的目标不是把所有备用线都拆掉，而是在可靠性和无环转发之间取得配合。...</div></div></div></a><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-14-eth-trunk/" title="数通14：链路聚合"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">数通14：链路聚合</div></div><div class="info-2"><div class="info-item-1">两台交换机之间只有一根上联线，线断了就断网。再接一根线，生成树能提供备用路径，但对同一个生成树实例来说，两根平行链路不会同时转发。想让多根线一起承担流量，同时保留故障后的转发能力，就要用链路聚合。 这一篇按网络可靠性、链路聚合、配置命令的顺序展开，最后重点回答：正在使用的静态LACP聚合组，怎样安全地增加一根链路？ 说明：下文提供配置步骤与预期结果，未把未运行的eNSP实验写成实测。拓扑是接线示意；PC地址、VLAN和初始成员口是为补齐实验添加的参数。配置采用S系列交换机常见的传统VRP命令，先检查镜像支持，再执行对应实验。     网络可靠性冗余要解决什么问题园区网络从接入层、汇聚层、核心层到出口层，每一层都可能遇到设备或链路故障。业务既需要足够带宽和较低时延，也希望故障发生后尽快恢复。可靠性关注的就是设备或链路出现故障时，网络还能否继续提供服务，以及恢复要花多长时间。 冗余要覆盖故障点。多接一根线，解决不了同一台交换机整机掉电；多放一台设备，却把上联全接在同一块线路板上，也留下了共同故障点。常见做法见表 1。 表 1 网络可靠性的实现层次     层次 主要做法 解决的问题 ...</div></div></div></a><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-15-lab.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">数通15：VRRP</div></div><div class="info-2"><div class="info-item-1">链路聚合解决了“一根线断了怎么办”，但如果终端使用的网关设备整机故障，多接几根线也无法替它继续做三层转发。即使旁边还有另一台三层交换机，PC的默认网关没有改变，业务仍可能中断。 VRRP解决的就是默认网关的冗余问题：终端始终使用同一个虚拟网关地址，由当前的Master负责转发，故障后由Backup接替。下面按基本概述、工作原理、应用场景、配置案例展开。 说明：本文以IPv4、普通VRRP备份组为主，计时公式按VRRPv2解释。配置案例补充了接口号、上联网段和回程路由，使用传统S系列VRP命令示例。图是接线示意，实验写明步骤与预期，未声称已经完成eNSP实测；不启用特殊的Backup转发扩展。     基本概述VRRP把哪个地址交给终端VRRP全称是Virtual Router Redundancy Protocol，虚拟路由冗余协议。几台路由器或三层交换机组成一个虚拟路由器，终端把它的虚拟IP地址设为默认网关。正常情况下，同一备份组由一台Master承担虚拟网关的转发，其他设备处于Backup状态。 图 1 是一个单网段的例子。三台PC的地址分别是192.168.1.1/24、....</div></div></div></a><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-16-bfd-nqa/" title="数通16：BFD与NQA"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-16-bfd.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">数通16：BFD与NQA</div></div><div class="info-2"><div class="info-item-1">接口亮着，不代表整条路径都能转发。两台三层设备中间隔着交换机时，中间链路断开，两端网口仍然可以保持物理Up；静态路由也可能继续把流量送往失效路径。BFD和NQA就是补充这类检测能力的工具。 BFD侧重快速发现转发故障，NQA既能探测可达性，也能统计网络质量。下面按工作原理、应用场景、配置案例展开，两部分实验都写到故障与恢复。 说明：配置采用华为传统VRP语法示例，执行前用display version和命令帮助确认镜像支持BFD接口联动及NQA。文中是操作步骤与预期结果，未声称完成eNSP实测。原有地址保留，补充的中间交换机端口与NQA地址会分别说明。     BFD的工作原理BFD检测什么BFD即Bidirectional Forwarding Detection，双向转发检测。它在两个系统之间建立检测会话，通过检测报文判断转发路径是否仍然可用，再把状态变化交给静态路由、VRRP、OSPF等应用处理。 所谓介质无关、协议无关，是检测能力可以被不同链路和上层协议复用，不是配置一次就能自动检查每一层业务。BFD会话Up只证明所检测路径满足会话的连通条件，不能据此断言HTTP、DNS...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">40</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">121</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#DHCP%E5%9F%BA%E6%9C%AC%E6%A6%82%E5%BF%B5"><span class="toc-number">1.</span> <span class="toc-text">DHCP基本概念</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BD%BF%E7%94%A8DHCP"><span class="toc-number">1.1.</span> <span class="toc-text">为什么使用DHCP</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DHCP%E9%83%A8%E7%BD%B2"><span class="toc-number">2.</span> <span class="toc-text">DHCP部署</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%B7%AF%E7%94%B1%E5%99%A8%E5%AE%9E%E9%AA%8C%E7%9A%84%E6%8E%A5%E7%BA%BF%E4%B8%8E%E5%89%8D%E6%8F%90"><span class="toc-number">2.1.</span> <span class="toc-text">路由器实验的接线与前提</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%B7%AF%E7%94%B1%E5%99%A8%E5%8F%8C%E6%B1%A0%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">2.2.</span> <span class="toc-text">路由器双池完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A8%A1%E6%8B%9FPC%E4%B8%8E%E7%9C%9F%E5%AE%9E%E7%8E%AF%E5%9B%9E%E6%9C%89%E4%BB%80%E4%B9%88%E5%8C%BA%E5%88%AB"><span class="toc-number">2.3.</span> <span class="toc-text">模拟PC与真实环回有什么区别</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%A8%E5%B1%80%E6%B1%A0%E4%B8%8E%E6%8E%A5%E5%8F%A3%E6%B1%A0%E6%80%8E%E6%A0%B7%E9%80%89%E6%8B%A9"><span class="toc-number">2.4.</span> <span class="toc-text">全局池与接口池怎样选择</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8E%A5%E5%8F%A3IP%E5%BF%85%E9%A1%BB%E7%AD%89%E4%BA%8E%E4%B8%8B%E5%8F%91%E7%BD%91%E5%85%B3%E5%90%97"><span class="toc-number">2.5.</span> <span class="toc-text">接口IP必须等于下发网关吗</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%8A%8A1-1-1-1%E6%94%B9%E4%B8%BA1-1-1-254"><span class="toc-number">2.5.1.</span> <span class="toc-text">把1.1.1.1改为1.1.1.254</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%8A%8A%E6%8E%A5%E5%8F%A3%E6%94%B9%E4%B8%BA3-3-3-1"><span class="toc-number">2.5.2.</span> <span class="toc-text">把接口改为3.3.3.1</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%A4%9A%E6%8E%A5%E5%8F%A3%E8%83%BD%E5%90%A6%E5%85%B1%E7%94%A8%E4%B8%80%E4%B8%AA%E5%85%A8%E5%B1%80%E6%B1%A0"><span class="toc-number">2.5.3.</span> <span class="toc-text">多接口能否共用一个全局池</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%89%E5%B1%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%AE%9E%E9%AA%8C"><span class="toc-number">2.6.</span> <span class="toc-text">三层交换机实验</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DHCP%E6%8A%A5%E6%96%87"><span class="toc-number">3.</span> <span class="toc-text">DHCP报文</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BB%8E%E5%B0%81%E8%A3%85%E7%9C%8BDORA"><span class="toc-number">3.1.</span> <span class="toc-text">从封装看DORA</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Discover%E4%B8%8EOffer%E7%9C%8B%E4%BB%80%E4%B9%88"><span class="toc-number">3.2.</span> <span class="toc-text">Discover与Offer看什么</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E8%A6%81Request"><span class="toc-number">3.3.</span> <span class="toc-text">为什么还要Request</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#ACK%E4%B8%8E%E5%85%B6%E4%BB%96%E6%B6%88%E6%81%AF%E7%B1%BB%E5%9E%8B"><span class="toc-number">3.4.</span> <span class="toc-text">ACK与其他消息类型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%BB%AD%E7%A7%9F%E3%80%81%E9%87%8D%E7%BB%91%E5%AE%9A%E4%B8%8E%E5%88%B0%E6%9C%9F"><span class="toc-number">3.5.</span> <span class="toc-text">续租、重绑定与到期</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8E%92%E9%99%A4%E5%9C%B0%E5%9D%80%E3%80%81%E5%9B%BA%E5%AE%9A%E7%BB%91%E5%AE%9A%E5%92%8C%E7%A7%9F%E6%9C%9F"><span class="toc-number">3.6.</span> <span class="toc-text">排除地址、固定绑定和租期</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9C%B0%E5%9D%80%E6%B1%A0%E6%9F%A5%E8%AF%A2%E4%B8%8E%E6%8E%92%E9%94%99"><span class="toc-number">3.7.</span> <span class="toc-text">地址池查询与排错</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DHCP%E4%B8%AD%E7%BB%A7"><span class="toc-number">4.</span> <span class="toc-text">DHCP中继</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E8%B7%A8%E7%BD%91%E6%AE%B5%E9%9C%80%E8%A6%81%E4%B8%AD%E7%BB%A7"><span class="toc-number">4.1.</span> <span class="toc-text">为什么跨网段需要中继</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%AD%E7%BB%A7%E5%AE%9E%E9%AA%8C%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">4.2.</span> <span class="toc-text">中继实验完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E6%8C%87%E5%AE%9A%E6%96%B9%E5%BC%8F"><span class="toc-number">4.3.</span> <span class="toc-text">多服务器的指定方式</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DHCP-Snooping"><span class="toc-number">5.</span> <span class="toc-text">DHCP Snooping</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BF%A1%E4%BB%BB%E5%8A%9F%E8%83%BD%E4%B8%8E%E7%BB%91%E5%AE%9A%E5%88%86%E6%9E%90"><span class="toc-number">5.1.</span> <span class="toc-text">信任功能与绑定分析</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9F%BA%E7%A1%80Snooping%E9%85%8D%E7%BD%AE%E4%B8%8E%E5%90%88%E6%B3%95%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%96%B9%E5%90%91"><span class="toc-number">5.2.</span> <span class="toc-text">基础Snooping配置与合法服务器方向</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%98%B2%E6%AD%A2%E4%BB%BF%E5%86%92DHCP%E6%9C%8D%E5%8A%A1%E5%99%A8"><span class="toc-number">5.3.</span> <span class="toc-text">防止仿冒DHCP服务器</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%98%B2%E6%AD%A2%E5%9C%B0%E5%9D%80%E8%80%97%E5%B0%BD%E7%9A%84%E6%A3%80%E6%9F%A5%E8%BE%B9%E7%95%8C"><span class="toc-number">5.4.</span> <span class="toc-text">防止地址耗尽的检查边界</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%AD%E9%97%B4%E4%BA%BA%E9%98%B2%E6%8A%A4%E4%B8%8EIPSG%E5%88%86%E5%B7%A5"><span class="toc-number">5.5.</span> <span class="toc-text">中间人防护与IPSG分工</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9B%9B%E7%A7%8D%E6%A3%80%E6%9F%A5%E6%96%B9%E5%BC%8F%E7%9A%84%E5%AE%8C%E6%95%B4%E4%BA%A4%E6%8D%A2%E6%9C%BA%E9%85%8D%E7%BD%AE"><span class="toc-number">5.6.</span> <span class="toc-text">四种检查方式的完整交换机配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Snooping%E7%9B%B8%E5%85%B3%E6%9F%A5%E8%AF%A2"><span class="toc-number">5.7.</span> <span class="toc-text">Snooping相关查询</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DHCP%E8%A7%84%E5%88%92"><span class="toc-number">6.</span> <span class="toc-text">DHCP规划</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8E%E5%9C%B0%E5%9D%80%E8%8C%83%E5%9B%B4"><span class="toc-number">6.1.</span> <span class="toc-text">服务器与地址范围</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%A7%9F%E6%9C%9F%E4%B8%8E%E5%85%B6%E4%BB%96%E7%BD%91%E7%BB%9C%E5%8F%82%E6%95%B0"><span class="toc-number">6.2.</span> <span class="toc-text">租期与其他网络参数</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%9B%B4%E6%8D%A2%E5%9C%B0%E5%9D%80%E6%B1%A0%E6%80%8E%E6%A0%B7%E5%87%8F%E5%B0%91%E6%96%AD%E7%BD%91%E6%84%9F%E7%9F%A5"><span class="toc-number">6.3.</span> <span class="toc-text">更换地址池怎样减少断网感知</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%85%88%E5%87%86%E5%A4%87%E6%96%B0%E6%B1%A0%E6%88%96%E5%AD%90%E5%9C%B0%E5%9D%80%E6%B1%A0"><span class="toc-number">6.3.1.</span> <span class="toc-text">先准备新池或子地址池</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E7%94%A8lock%E6%8E%A7%E5%88%B6%E6%97%A7%E6%B1%A0%E7%9A%84%E6%96%B0%E5%88%86%E9%85%8D"><span class="toc-number">6.3.2.</span> <span class="toc-text">用lock控制旧池的新分配</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%88%A9%E7%94%A8%E4%BA%A4%E6%8E%A5%E7%8F%AD%E5%92%8C%E4%B8%8B%E7%8F%AD%E6%97%B6%E9%97%B4%E5%88%86%E6%89%B9%E8%BF%81%E7%A7%BB"><span class="toc-number">6.3.3.</span> <span class="toc-text">利用交接班和下班时间分批迁移</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%A4%9C%E9%97%B4%E7%94%A8cut-access-user%E5%A4%84%E7%90%86%E5%89%A9%E4%BD%99%E4%BC%9A%E8%AF%9D"><span class="toc-number">6.3.4.</span> <span class="toc-text">夜间用cut access-user处理剩余会话</span></a></li></ol></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE%E4%B8%8E%E9%9D%A2%E8%AF%95%E5%9B%9E%E7%AD%94"><span class="toc-number">7.</span> <span class="toc-text">重点回顾与面试回答</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#DHCP%E6%80%8E%E6%A0%B7%E5%AE%8C%E6%88%90%E5%88%9D%E6%AC%A1%E5%9C%B0%E5%9D%80%E8%8E%B7%E5%8F%96"><span class="toc-number">7.1.</span> <span class="toc-text">DHCP怎样完成初次地址获取</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%A8%E5%B1%80%E6%B1%A0%E5%92%8C%E6%8E%A5%E5%8F%A3%E6%B1%A0%E7%9A%84%E5%85%B3%E9%94%AE%E5%8C%BA%E5%88%AB%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">7.2.</span> <span class="toc-text">全局池和接口池的关键区别是什么</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Request%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E8%A6%81%E5%B9%BF%E6%92%AD%E7%A1%AE%E8%AE%A4"><span class="toc-number">7.3.</span> <span class="toc-text">Request为什么还要广播确认</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#DHCP%E4%B8%AD%E7%BB%A7%E9%9D%A0%E4%BB%80%E4%B9%88%E9%80%89%E6%8B%A9%E8%BF%9C%E7%AB%AF%E5%9C%B0%E5%9D%80%E6%B1%A0"><span class="toc-number">7.4.</span> <span class="toc-text">DHCP中继靠什么选择远端地址池</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#DHCP-Snooping%E8%83%BD%E5%90%A6%E7%9B%B4%E6%8E%A5%E8%A7%A3%E5%86%B3%E6%89%80%E6%9C%89%E4%BB%BF%E5%86%92%E9%97%AE%E9%A2%98"><span class="toc-number">7.5.</span> <span class="toc-text">DHCP Snooping能否直接解决所有仿冒问题</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/11/2026-12-11-datacom-18-mlag/" title="数通18：M-LAG"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-11-datacom-18-topology.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通18：M-LAG"/></a><div class="content"><a class="title" href="/2026/12/11/2026-12-11-datacom-18-mlag/" title="数通18：M-LAG">数通18：M-LAG</a><time datetime="2026-12-11T12:00:00.000Z" title="发表于 2026-12-11 12:00:00">2026-12-11</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-17-stack-css/" title="数通17：堆叠与集群"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-17-ring.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通17：堆叠与集群"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-17-stack-css/" title="数通17：堆叠与集群">数通17：堆叠与集群</a><time datetime="2026-12-08T12:00:00.000Z" title="发表于 2026-12-08 12:00:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-16-bfd-nqa/" title="数通16：BFD与NQA"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-16-bfd.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通16：BFD与NQA"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-16-bfd-nqa/" title="数通16：BFD与NQA">数通16：BFD与NQA</a><time datetime="2026-12-08T11:30:00.000Z" title="发表于 2026-12-08 11:30:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-15-lab.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通15：VRRP"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP">数通15：VRRP</a><time datetime="2026-12-08T11:10:00.000Z" title="发表于 2026-12-08 11:10:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-14-eth-trunk/" title="数通14：链路聚合"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通14：链路聚合"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-14-eth-trunk/" title="数通14：链路聚合">数通14：链路聚合</a><time datetime="2026-12-08T10:00:00.000Z" title="发表于 2026-12-08 10:00:00">2026-12-08</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>

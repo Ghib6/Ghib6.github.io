@@ -1,0 +1,782 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数通14：链路聚合 | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="从网络可靠性理解Eth-Trunk，比较手工与LACP模式，完成双交换机聚合、故障验证和现网链路扩容。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数通14：链路聚合">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/08/2026-12-08-datacom-14-eth-trunk/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="从网络可靠性理解Eth-Trunk，比较手工与LACP模式，完成双交换机聚合、故障验证和现网链路扩容。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png">
+<meta property="article:published_time" content="2026-12-08T10:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T10:00:00.000Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="Eth-Trunk">
+<meta property="article:tag" content="LACP">
+<meta property="article:tag" content="网络可靠性">
+<meta property="article:tag" content="网络实验">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "数通14：链路聚合",
+  "url": "https://www.ghib6.com/2026/12/08/2026-12-08-datacom-14-eth-trunk/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png",
+  "datePublished": "2026-12-08T10:00:00.000Z",
+  "dateModified": "2026-12-08T10:00:00.000Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/08/2026-12-08-datacom-14-eth-trunk/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数通14：链路聚合',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">40</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">121</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">数通14：链路聚合</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">数通14：链路聚合</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-08T10:00:00.000Z" title="发表于 2026-12-08 10:00:00">2026-12-08</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-08T10:00:00.000Z" title="更新于 2026-12-08 10:00:00">2026-12-08</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E5%9F%BA%E7%A1%80/">数通基础</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">8.4k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>27分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/08/2026-12-08-datacom-14-eth-trunk/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-08 10:00:00&quot;}" hidden></div><p>两台交换机之间只有一根上联线，线断了就断网。再接一根线，生成树能提供备用路径，但对同一个生成树实例来说，两根平行链路不会同时转发。想让多根线一起承担流量，同时保留故障后的转发能力，就要用链路聚合。</p>
+<p>这一篇按网络可靠性、链路聚合、配置命令的顺序展开，最后重点回答：<strong>正在使用的静态LACP聚合组，怎样安全地增加一根链路？</strong></p>
+<div class="note info simple"><p>说明：下文提供配置步骤与预期结果，未把未运行的eNSP实验写成实测。拓扑是接线示意；PC地址、VLAN和初始成员口是为补齐实验添加的参数。配置采用S系列交换机常见的传统VRP命令，先检查镜像支持，再执行对应实验。</p>
+</div>
+
+<span id="more"></span>
+
+<h2 id="网络可靠性"><a href="#网络可靠性" class="headerlink" title="网络可靠性"></a>网络可靠性</h2><h3 id="冗余要解决什么问题"><a href="#冗余要解决什么问题" class="headerlink" title="冗余要解决什么问题"></a>冗余要解决什么问题</h3><p>园区网络从接入层、汇聚层、核心层到出口层，每一层都可能遇到设备或链路故障。业务既需要足够带宽和较低时延，也希望故障发生后尽快恢复。可靠性关注的就是设备或链路出现故障时，网络还能否继续提供服务，以及恢复要花多长时间。</p>
+<p>冗余要覆盖故障点。多接一根线，解决不了同一台交换机整机掉电；多放一台设备，却把上联全接在同一块线路板上，也留下了共同故障点。常见做法见表 1。</p>
+<p style="text-align: center;"><small>表 1 网络可靠性的实现层次</small></p>
+
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>主要做法</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>设备硬件冗余</td>
+<td>冗余主控板、交换网板、电源和风扇</td>
+<td>部分硬件故障时保留设备运行能力</td>
+</tr>
+<tr>
+<td>链路冗余</td>
+<td>多链路、Eth-Trunk</td>
+<td>单条链路故障后仍有转发路径</td>
+</tr>
+<tr>
+<td>设备冗余</td>
+<td>多台设备，配合iStack、CSS等技术</td>
+<td>减少单台设备故障的影响；具体能力取决于组网</td>
+</tr>
+<tr>
+<td>路由冗余</td>
+<td>多条可用路由、故障后的选路切换</td>
+<td>当前三层路径失效后改走其他路径</td>
+</tr>
+</tbody></table>
+<p>在接入到汇聚、汇聚到核心的连接上，可以用Eth-Trunk增加链路冗余；iStack和CSS则把设备层面的资源组合起来。它们解决的问题不同，可以配合使用。冗余也不等于所有故障都零丢包，检测和收敛期间仍可能出现短暂影响。</p>
+<h3 id="硬件冗余怎样发挥作用"><a href="#硬件冗余怎样发挥作用" class="headerlink" title="硬件冗余怎样发挥作用"></a>硬件冗余怎样发挥作用</h3><p>以S12700E-8机框为例，图 1 中上部的09、10位置对应主控板，中间11—14位置对应交换网板，01—08位置是线路板。底部可以看到电源模块等部件。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-chassis.png" alt="框式交换机正面，展示主控板、交换网板、线路板和底部电源区域"></p>
+<p style="text-align: center;"><small>图 1 框式交换机硬件布局</small></p>
+
+<p>各类槽位和故障影响见表 2。<strong>槽位数量不等于设备已经安装的模块数量</strong>，有冗余位置，还要实际配置冗余模块。</p>
+<p style="text-align: center;"><small>表 2 S12700E-8槽位与故障影响</small></p>
+
+<table>
+<thead>
+<tr>
+<th>部件</th>
+<th>槽位数量</th>
+<th>作用及故障影响</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>线路板</td>
+<td>8</td>
+<td>提供业务接口；某块板故障，该板上的接口会受影响</td>
+</tr>
+<tr>
+<td>交换网板</td>
+<td>4</td>
+<td>承担板间交换；配置冗余且剩余能力满足业务时，可承受部分网板故障</td>
+</tr>
+<tr>
+<td>主控板</td>
+<td>2</td>
+<td>承担控制和管理；按冗余方式配置时，主用故障后由备用接替</td>
+</tr>
+<tr>
+<td>电源模块</td>
+<td>6</td>
+<td>按供电冗余方案配置；故障后剩余供电能力必须满足整机需求</td>
+</tr>
+<tr>
+<td>风扇模块</td>
+<td>4</td>
+<td>提供散热；需要结合风扇冗余和设备温度判断故障影响</td>
+</tr>
+</tbody></table>
+<p>这里最容易混淆的是线路板和交换网板。交换网板有备份，不代表故障线路板上的网口还能工作。上联跨线路板部署，再结合链路聚合，才能进一步分散故障点。</p>
+<h2 id="链路聚合"><a href="#链路聚合" class="headerlink" title="链路聚合"></a>链路聚合</h2><h3 id="从备用链路到聚合链路"><a href="#从备用链路到聚合链路" class="headerlink" title="从备用链路到聚合链路"></a>从备用链路到聚合链路</h3><p>Eth-Trunk把两端设备之间的多个以太网物理接口捆绑为一个逻辑接口。上层看到一条逻辑连接，底层由多个合格成员共同承担转发。</p>
+<p>它主要完成四件事：增加聚合链路的总转发能力、提供链路备份、在成员间分担流量，以及让这组平行链路作为一条逻辑链路参与二层拓扑计算。聚合必须在两端正确建立，整个网络中其他位置的环路仍需要生成树等机制处理。</p>
+<p>假设两根成员链路都是1 Gbit&#x2F;s，同时活动时，多条业务流可以利用两根线，聚合方向的总容量可达到2 Gbit&#x2F;s；一根断开后，剩余容量变成1 Gbit&#x2F;s。</p>
+<p><strong>单条普通业务流通常仍被分配到一根成员链路，不会因此获得2 Gbit&#x2F;s的单流速率。</strong></p>
+<p>还要考虑协议开销和设备实际转发性能。</p>
+<h3 id="先分清聚合组和成员接口"><a href="#先分清聚合组和成员接口" class="headerlink" title="先分清聚合组和成员接口"></a>先分清聚合组和成员接口</h3><p>LAG是Link Aggregation Group，即聚合组。聚合组两端各有一个逻辑接口，在华为设备上称为Eth-Trunk接口。两端逻辑接口的编号不参与LACP的跨设备数字匹配，但为了运维清楚，实验统一使用Eth-Trunk1。</p>
+<p>物理接口加入聚合组后，叫成员接口，它连接的线路叫成员链路。成员接口又有两种状态：</p>
+<ul>
+<li><strong>Selected &#x2F; Active：选中、活动，具备聚合转发资格。</strong></li>
+<li><strong>Unselected &#x2F; Inactive：非选中、非活动，不承担该聚合组的业务转发。</strong></li>
+</ul>
+<p>不要把物理Up直接当成Selected。一根网线插好、物理接口亮灯，只能说明物理链路建立；LACP协商不匹配，或活动链路上限已经达到，它仍可能不参与业务转发。</p>
+<h3 id="手工与LACP怎样选择"><a href="#手工与LACP怎样选择" class="headerlink" title="手工与LACP怎样选择"></a>手工与LACP怎样选择</h3><p>手工模式由管理员建立Eth-Trunk并加入成员，没有LACP协商。正常、满足条件的成员一起转发。它适合对端不支持LACP但支持静态聚合的场景，不过两端配置和接线要靠人工核对，不能指望协议替你发现对端接错。</p>
+<p>LACP是链路聚合控制协议。两端交换LACPDU，携带本端及已知对端的系统、端口、聚合属性和状态信息，据此判断哪些成员能组成同一个聚合组，并维护转发资格。协议检测比只看物理链路更完整，但不能替代端到端业务检测。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/info-finder/encyclopedia/en/detail?action=queryEntityDetail&keyword=Eth-Trunk">华为Eth-Trunk技术说明</a>介绍了这两类模式。</p>
+<p>静态LACP仍然要人工创建聚合接口、加入成员，<strong>“静态”不表示没有协商</strong>。动态LACP是特定平台提供的另一种建组和成员管理方式，仍需要候选端口、对端聚合配置等前提。服务器bonding与交换机如何对接，要同时核对双方模式；不能把服务器使用LACP直接等同于交换机必须配置<code>lacp-dynamic</code>，也不能笼统认为动态LACP已被所有厂商禁用。</p>
+<p>表 3 按五个维度比较手工模式与LACP模式。</p>
+<p style="text-align: center;"><small>表 3 手工聚合与LACP聚合对比</small></p>
+
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>手工模式</th>
+<th>LACP模式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Eth-Trunk的建立方式</td>
+<td>人工创建、人工加入成员，无LACP参与</td>
+<td>静态LACP人工创建和加口，协议负责协商与维护；动态方式的建组行为取决于平台</td>
+</tr>
+<tr>
+<td>设备是否需要支持LACP</td>
+<td>不需要，但双方要支持对应的手工聚合</td>
+<td>需要双方支持并正确启用LACP</td>
+</tr>
+<tr>
+<td>数据转发</td>
+<td>合格成员正常时共同转发；故障后使用剩余成员</td>
+<td>Selected成员转发；有合格备用成员时可替补，没有备用则活动数量和容量下降</td>
+</tr>
+<tr>
+<td>是否支持跨设备聚合</td>
+<td>取决于设备是否作为一个聚合系统工作，不能只凭手工模式判断</td>
+<td>同样需要堆叠、CSS、M-LAG等相应能力；单纯启用LACP不能把任意两台独立设备变成同一对端</td>
+</tr>
+<tr>
+<td>检测故障</td>
+<td>可响应物理Down等本地故障，缺少协议级对端一致性检查</td>
+<td>除物理状态外，还可根据LACPDU发现对端或聚合属性不匹配、协议超时等问题</td>
+</tr>
+</tbody></table>
+<p>LACP不要求一定留备用口。两条成员、上限为2时，可以两条都活动；三条成员、上限为2时，才会在条件满足后形成两活动、一备用。备用能否替补，还要看它自身是否正常、是否属于同一聚合对端。</p>
+<h3 id="LACP怎样确定活动链路"><a href="#LACP怎样确定活动链路" class="headerlink" title="LACP怎样确定活动链路"></a>LACP怎样确定活动链路</h3><p>可以把静态LACP的过程连起来看：先人工把候选接口加入聚合组，两端交换LACPDU，确认伙伴和聚合属性，再依据选择规则与活动链路限制确定Selected成员，最后允许它们承担聚合业务。之后继续交换报文维护状态；成员失效后重新选择可用链路。</p>
+<p>系统优先级数值较小的一端，在活动链路选择中起主导作用；相同则比较系统MAC地址，较小者优先。再结合端口优先级和端口标识确定成员顺序。这里的“主导端”是选择角色，两端仍都可以收发业务，不能理解成只有一边工作。</p>
+<p>若有三条链路但只允许两条活动，给预期主用的两个端口设置更高优先级，有助于明确选择结果。端口优先级是确定性的排序依据，不能说成“被选中的概率更大”。成员恢复后是否立即回到原来的主备组合，还与抢占配置和平台行为有关，恢复时要重新查看Selected状态。</p>
+<h2 id="配置命令"><a href="#配置命令" class="headerlink" title="配置命令"></a>配置命令</h2><h3 id="聚合前先核对条件"><a href="#聚合前先核对条件" class="headerlink" title="聚合前先核对条件"></a>聚合前先核对条件</h3><p>本篇实验使用同类型、同速率、全双工的GE接口。两端逐线对应，模式一致，流控配置兼容，所有参与的对端接口也加入各自的聚合组。业务VLAN放在逻辑Eth-Trunk上配置，避免成员口之间留下不同的接入策略。</p>
+<p>接口不能同时属于两个聚合组。加入前还要检查接口上的IP、VLAN、其他业务和已有组成员关系；发现残留配置时，先确认用途，再清理冲突，不能直接清空现网端口。</p>
+<p>成员数上限由具体型号、板卡和版本决定，常见产品中有8、16、32等规格，不能拿一个数字套所有设备。<code>Max Active-linknumber</code>是活动成员数量限制，<strong>不等于产品允许加入的成员总数上限</strong>。产品规格与运行查询要分别核对。</p>
+<h3 id="基本配置与命令版本"><a href="#基本配置与命令版本" class="headerlink" title="基本配置与命令版本"></a>基本配置与命令版本</h3><p>先查看设备版本，再在新建、空的实验聚合接口中检查命令帮助：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">display version</span><br><span class="line">system-view</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode ?</span><br></pre></td></tr></table></figure>
+
+<p>下文静态LACP示例使用<code>mode lacp-static</code>。只有帮助中支持这个选项，才执行对应配置；某些平台使用<code>mode lacp</code>，不能把两种写法不加区分地混用。手工示例使用<code>mode manual load-balance</code>，同样先看帮助是否支持。若连Eth-Trunk或成员管理命令都不支持，应换用支持相应功能的交换机镜像，不要继续粘贴后面的命令。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_ce/cn/content/ce/02_edesk_dc_trunk_down/edesk_dc_trunk_down_edesk004.html">华为模式一致性排查说明</a>给出了传统模式选项及两端一致性的检查方法。</p>
+<p>加入成员可以在物理接口下执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">quit</span><br></pre></td></tr></table></figure>
+
+<p>支持批量加口的平台，也可以在聚合接口下使用另一种写法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">interface Eth-Trunk 1</span><br><span class="line">trunkport GigabitEthernet 0/0/1 0/0/2</span><br><span class="line">quit</span><br></pre></td></tr></table></figure>
+
+<p>这是两种加口方式，选一种即可。后面的完整配置统一逐口加入，便于核对接线和接口优先级。已经投入使用的聚合组不要为了套示例直接切换模式，模式改变可能造成业务中断。</p>
+<h3 id="优先级、超时与混合速率"><a href="#优先级、超时与混合速率" class="headerlink" title="优先级、超时与混合速率"></a>优先级、超时与混合速率</h3><p>系统优先级在系统视图配置；接口优先级在成员接口视图配置。两者常见缺省值都是32768，数值越小越优先。下面示例把SW1设为更优系统，并优先使用GE0&#x2F;0&#x2F;1：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">lacp priority 100</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">lacp priority 10</span><br><span class="line">quit</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">lacp timeout fast</span><br><span class="line">quit</span><br></pre></td></tr></table></figure>
+
+<p><code>lacp timeout fast</code>通过协议请求对端采用短周期发送LACPDU，典型周期为1秒；<code>slow</code>对应30秒。典型失效检测采用连续三个周期未收到报文，即约3秒或90秒。物理口直接Down可以更快触发处理，不能把协议超时当成所有故障统一的切换时间。部分平台还有自定义参数，必须看本机帮助，不能直接照抄扩展语法。</p>
+<p>某些设备支持在Eth-Trunk视图执行<code>mixed-rate link enable</code>，允许不同速率成员加入。这个能力与分担权重必须一起看：<strong>在按成员等权分担、以最低成员速率约束有效承载的实现中</strong>，一根GE加一根10GE不能按11G承诺无拥塞聚合能力；按最低1G等权估算是2G。这不是所有混合速率实现都只能转发2G的通用结论。本篇使用同速GE，不启用混合速率功能。</p>
+<h3 id="活动链路上下限"><a href="#活动链路上下限" class="headerlink" title="活动链路上下限"></a>活动链路上下限</h3><p>在支持的LACP聚合接口下，可以配置：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">interface Eth-Trunk 1</span><br><span class="line">max active-linknumber 2</span><br><span class="line">least active-linknumber 1</span><br><span class="line">quit</span><br></pre></td></tr></table></figure>
+
+<p>上限为2表示最多选两条活动成员。即使有第三条健康成员，也不会自动变成三条共同转发；它可以保持物理Up、聚合状态Unselected。超过活动上限不等于必须把物理接口关闭。</p>
+<p>下限为1表示至少要有一条活动链路，聚合接口才能保持可用。如果业务要求至少两条GE提供容量，就可以按设计把下限设为2；此时只剩一条活动链路，Eth-Trunk会Down，让上层有机会选择其他路径。<strong>没有其他路径时，这样设置会直接让业务中断</strong>，不能只为了“可靠”盲目提高下限。</p>
+<h3 id="负载分担为什么不平均"><a href="#负载分担为什么不平均" class="headerlink" title="负载分担为什么不平均"></a>负载分担为什么不平均</h3><p>聚合口按报文的特征字段做哈希，再把流分配给成员口。常见配置选项见表 4。</p>
+<p style="text-align: center;"><small>表 4 常见负载分担字段</small></p>
+
+<table>
+<thead>
+<tr>
+<th>命令参数</th>
+<th>使用的字段</th>
+<th>选择时关注什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>src-mac</code></td>
+<td>源MAC</td>
+<td>源终端是否足够多</td>
+</tr>
+<tr>
+<td><code>dst-mac</code></td>
+<td>目的MAC</td>
+<td>目的MAC是否变化；大量流量指向同一网关时区分度低</td>
+</tr>
+<tr>
+<td><code>src-dst-mac</code></td>
+<td>源、目的MAC</td>
+<td>二层地址组合是否丰富</td>
+</tr>
+<tr>
+<td><code>src-ip</code></td>
+<td>源IP</td>
+<td>多源业务能否被区分</td>
+</tr>
+<tr>
+<td><code>dst-ip</code></td>
+<td>目的IP</td>
+<td>多目的业务能否被区分</td>
+</tr>
+<tr>
+<td><code>src-dst-ip</code></td>
+<td>源、目的IP</td>
+<td>多对IP之间的业务是否足够丰富</td>
+</tr>
+</tbody></table>
+<p>例如在Eth-Trunk视图执行<code>load-balance src-dst-ip</code>，就是根据源、目的IP组合分担。它只决定本端的出方向，SW1和SW2可以使用不同字段，并不因此破坏LACP协商。</p>
+<p>端口流量不均衡时，先确认是不是所有预期成员都Selected，再看各成员的错误、丢包和利用率。若只有PC1到PC2的一条流，选源目的IP仍只有一个组合，不会因为设置了“负载分担”就均分。即使有许多流，流大小差异和哈希碰撞也会造成比例不等。根据真实业务选择变化丰富的字段，再用多源、多目的流量观察，才有意义。<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_s/en/content/s/29_edesk_load_balancing_incorrect/edesk_load_balancing_incorrect_edesk001.html">华为负载分担排查说明</a>也把业务特征与分担方式列为检查项。</p>
+<h3 id="查询时要看什么"><a href="#查询时要看什么" class="headerlink" title="查询时要看什么"></a>查询时要看什么</h3><p>先查聚合状态，再查成员与计数。下面命令在用户视图执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">display eth-trunk 1</span><br><span class="line">display trunkmembership eth-trunk 1</span><br><span class="line">display interface Eth-Trunk 1</span><br><span class="line">display interface GigabitEthernet 0/0/1</span><br><span class="line">display interface GigabitEthernet 0/0/2</span><br><span class="line">display eth-trunk 1 load-balance</span><br></pre></td></tr></table></figure>
+
+<p><code>display eth-trunk 1</code>重点看工作模式、聚合状态、成员的Selected&#x2F;Unselected、伙伴系统及活动上下限；<code>display trunkmembership</code>核对哪些物理口归属这个组；<code>display interface</code>查看逻辑口或指定物理口的状态、计数和错误；最后确认实际负载分担字段。部分平台支持<code>display eth-trunk 1 verbose</code>查看更详细信息，具体字段与选项按本机帮助确认。</p>
+<p>不能只看配置文件里有<code>eth-trunk 1</code>就宣布聚合成功。配置归属、协商成功、链路参与转发和终端往返通信，是四个不同层面的证据。</p>
+<h2 id="实验：两台交换机建立聚合"><a href="#实验：两台交换机建立聚合" class="headerlink" title="实验：两台交换机建立聚合"></a>实验：两台交换机建立聚合</h2><h3 id="接线与共同前提"><a href="#接线与共同前提" class="headerlink" title="接线与共同前提"></a>接线与共同前提</h3><p>图 2 中，两条实线是初始成员链路，第三条虚线是后面扩容才加入的GE0&#x2F;0&#x2F;3。SW1、SW2使用支持所列命令的S系列交换机镜像。两端GE0&#x2F;0&#x2F;1互连、GE0&#x2F;0&#x2F;2互连，PC分别接GE0&#x2F;0&#x2F;4。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png" alt="PC1和PC2通过SW1与SW2通信，两条GE链路组成Eth-Trunk1，GE0&#x2F;0&#x2F;3用于新增链路"></p>
+<p style="text-align: center;"><small>图 2 双交换机聚合与扩容接线</small></p>
+
+<p>补充的终端参数：PC1为<code>192.168.10.1/24</code>，PC2为<code>192.168.10.2/24</code>，均属于VLAN10。同网段通信，本实验不需要默认网关。PC接入口是Access，交换机间Eth-Trunk是允许VLAN10通过的二层Trunk。</p>
+<p>先不要连接GE0&#x2F;0&#x2F;3。手工与静态LACP是两个<strong>独立的新建配置快照</strong>，分别在空白实验环境中使用；不要把两套模式依次粘贴到同一个正在转发的组上。交换机端口保持缺省协商时，两端应协商为相同速率和全双工。</p>
+<h3 id="手工聚合完整配置"><a href="#手工聚合完整配置" class="headerlink" title="手工聚合完整配置"></a>手工聚合完整配置</h3><p>这组验证不使用LACP时，两个成员能否作为同一逻辑接口工作。先断开两根交换机互连线，完成两端配置后再连接，避免尚未聚合的平行链路先形成环路。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1</button><button type="button" class="tab">SW2</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode manual load-balance</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 10</span><br><span class="line">load-balance src-dst-ip</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">eth-trunk 1</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/4</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW2</span><br><span class="line">vlan batch 10</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode manual load-balance</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 10</span><br><span class="line">load-balance src-dst-ip</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">eth-trunk 1</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/4</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>这里把VLAN放行配置放在Eth-Trunk1上，两个成员继承聚合业务属性。PC侧Access接口给无标签终端划入VLAN10，交换机间使用Trunk承载它。</p>
+<p>PC1先判断PC2在本地网段，发送ARP请求。帧从SW1的GE0&#x2F;0&#x2F;4进入VLAN10，经逻辑Eth-Trunk1选择成员送往SW2；VLAN10在Trunk上按相应规则携带标签，到PC2的Access口时以无标签方式交付。PC2的ARP回应反向返回，之后双方通过已学习的MAC地址转发单播。ARP广播也由聚合逻辑统一处理，不应因为有两根成员就向同一个聚合对端重复发送两份。</p>
+<p>在PC1执行<code>ping 192.168.10.2</code>，并查询前面列出的聚合与接口状态。预期两个成员都能参与转发、PC可往返通信；首包可能受ARP解析影响，应结合后续报文判断。单个ping不能证明两条链路平均分担，需要观察成员计数，必要时补充多流业务。</p>
+<p>做断链验证时，在SW1关闭GE0&#x2F;0&#x2F;1：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">shutdown</span><br><span class="line">return</span><br><span class="line">display eth-trunk 1</span><br></pre></td></tr></table></figure>
+
+<p>预期故障成员退出，GE0&#x2F;0&#x2F;2继续转发，容量下降；短时收敛影响要实际观察。然后恢复：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">undo shutdown</span><br><span class="line">return</span><br><span class="line">display eth-trunk 1</span><br></pre></td></tr></table></figure>
+
+<p>恢复后重新确认两条成员可用。如果聚合口Up但PC不通，按PC地址掩码、Access VLAN、聚合允许VLAN、MAC学习的顺序检查；如果成员本身Down，先查接线、对端端口和速率。手工模式没有LACP伙伴检查，接错到另一台设备不能靠本组命令自动保证安全。</p>
+<h3 id="静态LACP完整配置"><a href="#静态LACP完整配置" class="headerlink" title="静态LACP完整配置"></a>静态LACP完整配置</h3><p>这一组使用新的空白环境，仍按图 2 的两条实线接线。先确认<code>mode ?</code>支持<code>lacp-static</code>，以及活动链路上下限命令可用。两端配置完成后再接线。示例将SW1的系统优先级设为100、SW2设为200，接口优先级依次为10、20，上限2、下限1。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1</button><button type="button" class="tab">SW2</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">lacp priority 100</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode lacp-static</span><br><span class="line">max active-linknumber 2</span><br><span class="line">least active-linknumber 1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 10</span><br><span class="line">load-balance src-dst-ip</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 20</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/4</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW2</span><br><span class="line">vlan batch 10</span><br><span class="line">lacp priority 200</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode lacp-static</span><br><span class="line">max active-linknumber 2</span><br><span class="line">least active-linknumber 1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 10</span><br><span class="line">load-balance src-dst-ip</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 20</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/4</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>两端LACPDU通过成员链路交换。SW1的系统优先级更高，两条成员都满足条件且没有超过上限，预期都成为Selected。业务仍按上一组的VLAN路径转发，LACP负责成员协商，业务帧并不是先交给LACP报文“封装”再发送。</p>
+<p>配置完成后，两台设备均执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">display eth-trunk 1</span><br><span class="line">display trunkmembership eth-trunk 1</span><br><span class="line">display interface Eth-Trunk 1</span><br><span class="line">display eth-trunk 1 load-balance</span><br></pre></td></tr></table></figure>
+
+<p>预期模式为静态LACP，两个成员Selected，伙伴信息属于同一个对端系统，PC1能ping通PC2。可在成员链路抓包查看LACP报文，核对系统标识、端口信息及聚合状态；不要用一张只含普通ICMP的抓包证明协商成功。</p>
+<p>继续沿用上一组的<code>shutdown</code>和<code>undo shutdown</code>步骤测试GE0&#x2F;0&#x2F;1。关闭后预期只剩GE0&#x2F;0&#x2F;2活动，因为下限为1，聚合仍可用。此时没有第三根备用线，所以<strong>不会自动补出第二条活动链路</strong>。恢复后检查伙伴信息和两个成员的Selected状态，再测试终端往返。</p>
+<p>如果物理口Up但成员Unselected，先比对两端工作模式、伙伴系统和成员对应关系，再查活动上限、优先级及残留配置。如果两端都Selected而PC不通，再转向VLAN与终端检查。不要一遇到不通就修改LACP优先级，优先级并不能修复VLAN未放行。</p>
+<h2 id="实操思考：正在使用的聚合组怎样扩容"><a href="#实操思考：正在使用的聚合组怎样扩容" class="headerlink" title="实操思考：正在使用的聚合组怎样扩容"></a>实操思考：正在使用的聚合组怎样扩容</h2><h3 id="先确定增加的是带宽还是备用"><a href="#先确定增加的是带宽还是备用" class="headerlink" title="先确定增加的是带宽还是备用"></a>先确定增加的是带宽还是备用</h3><p>当前继承上一组静态LACP配置，Eth-Trunk1内有GE0&#x2F;0&#x2F;1、GE0&#x2F;0&#x2F;2，计划在两端增加GE0&#x2F;0&#x2F;3。</p>
+<p><strong>如果只加成员，不提高原来的活动上限2，第三根线只能作为备用，不会得到三根线共同转发的容量。</strong></p>
+<p>目标若是扩带宽，就需要确认平台允许至少三个成员活动，再把两端上限调整为3。目标若是两活动一备用，就保持上限2，并通过优先级和实际Selected状态确认主备。</p>
+<p>扩容前先保存当前配置记录，确认两条旧成员健康、现有活动数、上下限、端口资源、光模块或网线规格，以及新增端口没有承载其他业务。同步观察现有业务和接口计数。不能在旧聚合已经异常时，直接加线并把异常当作扩容造成的。</p>
+<h3 id="新链路先关闭，再配置和接线"><a href="#新链路先关闭，再配置和接线" class="headerlink" title="新链路先关闭，再配置和接线"></a>新链路先关闭，再配置和接线</h3><p>以下是现有聚合上的操作步骤，逐段执行。先在<strong>两端</strong>关闭新增端口并加入原来的组；旧GE0&#x2F;0&#x2F;1和GE0&#x2F;0&#x2F;2保持不动：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">shutdown</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 30</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>此时再连接两端GE0&#x2F;0&#x2F;3，核对接口标签，确认没有接到别的设备。双端都已完成加组后，再分别启用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">undo shutdown</span><br><span class="line">return</span><br><span class="line">display eth-trunk 1</span><br><span class="line">display interface GigabitEthernet 0/0/3</span><br></pre></td></tr></table></figure>
+
+<p>先保留上限2，可以先检查新链路物理状态和伙伴信息；在原有两条活动成员正常、优先级按示例设置且选择状态稳定的情况下，新成员预期作为Unselected备用。重点是三个候选成员必须识别到同一伙伴系统及相容的聚合属性，不能只看到亮灯就进行下一步。</p>
+<p>确认需要三条同时活动后，在两端分别修改上限：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">max active-linknumber 3</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display eth-trunk 1</span><br></pre></td></tr></table></figure>
+
+<p>两端调整期间以当前协商结果为准，完成双端设置后再验收三个Selected。保留下限1，不要顺手把下限也改成3，否则只坏一条线就可能让整个聚合Down。</p>
+<div class="note warning simple"><p>注意：扩容过程中不删除原Eth-Trunk、不切换原有模式，也不把新增接口先当普通二层口接通后再慢慢配置。成员集合变化可能引发哈希重分配，带来短暂乱序或丢包，现网操作需要维护窗口和回退准备，不能承诺完全无感。</p>
+</div>
+
+<h3 id="扩容后的两端完整配置"><a href="#扩容后的两端完整配置" class="headerlink" title="扩容后的两端完整配置"></a>扩容后的两端完整配置</h3><p>下面是三条成员全部加入、活动上限为3时的完整目标配置，便于逐台核对。<strong>现网按上面的分阶段操作更新</strong>，不要把这份新建配置整段覆盖到正在使用的设备上。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1</button><button type="button" class="tab">SW2</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 10</span><br><span class="line">lacp priority 100</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode lacp-static</span><br><span class="line">max active-linknumber 3</span><br><span class="line">least active-linknumber 1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 10</span><br><span class="line">load-balance src-dst-ip</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 20</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/4</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW2</span><br><span class="line">vlan batch 10</span><br><span class="line">lacp priority 200</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">mode lacp-static</span><br><span class="line">max active-linknumber 3</span><br><span class="line">least active-linknumber 1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 10</span><br><span class="line">load-balance src-dst-ip</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 20</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">eth-trunk 1</span><br><span class="line">lacp priority 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/4</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<h3 id="怎样验收和回退"><a href="#怎样验收和回退" class="headerlink" title="怎样验收和回退"></a>怎样验收和回退</h3><p>按表 5 分阶段记录实际结果。表中的内容是预期，不是已经取得的实验数据。</p>
+<p style="text-align: center;"><small>表 5 聚合扩容与故障验证预期</small></p>
+
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>预期状态</th>
+<th>需要采集的证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>扩容前</td>
+<td>两个Selected，业务正常</td>
+<td>双端聚合查询、成员计数、终端往返</td>
+</tr>
+<tr>
+<td>新口加入但仍关闭</td>
+<td>原两条活动成员不变</td>
+<td>原业务持续观察，新口为管理关闭</td>
+</tr>
+<tr>
+<td>新口启用，上限仍为2</td>
+<td>两活动一非活动，新口伙伴匹配</td>
+<td>三个成员的物理状态、伙伴信息及Selected&#x2F;Unselected</td>
+</tr>
+<tr>
+<td>两端上限调整为3</td>
+<td>三个成员Selected</td>
+<td>双端聚合状态、多流业务下成员计数变化</td>
+</tr>
+<tr>
+<td>关闭一个活动成员</td>
+<td>剩余两个活动，下限1仍满足</td>
+<td>故障成员退出、聚合仍Up、终端与业务观察</td>
+</tr>
+<tr>
+<td>恢复该成员</td>
+<td>三成员重新满足协商条件</td>
+<td>Selected状态、错误计数和往返通信复查</td>
+</tr>
+</tbody></table>
+<p>从PC1持续访问PC2，同时查新增口和旧成员的计数。测试总容量时应使用足够多的业务流；两台PC之间单个ping成功，只能证明往返可达，不能证明三条GE的合计容量或分担比例。增加成员后，SW1去程与SW2回程各自选成员，两方向未必落在同一根线。</p>
+<p>故障验证可以选择一条旧活动成员，例如GE0&#x2F;0&#x2F;1，按前文步骤关闭、查询、恢复，再查三个Selected。若要专门验证“两活动一备用”，应在独立测试阶段把两端上限保持为2，先确认有两个Selected和一个合格备用，再关闭一条Selected，观察备用是否补为Selected；验证后恢复接口及原定上限。不要在业务高峰为了演示主备而临时反复改变生产参数。</p>
+<p>新增口没有Selected时，先区分三种情况：上限仍是2，这是预期备用；两端伙伴信息不同，检查错接或加错组；物理状态异常，检查端口、模块和对端启用状态。三个Selected但带宽没有增加，则检查测试是否只有一条流、上游瓶颈以及成员错误丢包，不直接认定聚合配置失败。</p>
+<p>需要回退新增链路时，两端先关闭GE0&#x2F;0&#x2F;3，确认原两条成员与业务仍正常，再把两端活动上限恢复为2。新口保持关闭状态，从组中移除，最后拔线或保持隔离：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">shutdown</span><br><span class="line">quit</span><br><span class="line">interface Eth-Trunk 1</span><br><span class="line">max active-linknumber 2</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">undo eth-trunk</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display eth-trunk 1</span><br></pre></td></tr></table></figure>
+
+<p>不要在两端新口仍转发时先退出聚合，再把它留成一条普通平行链路。回退完成后保留状态记录，正常扩容则在验收通过后执行<code>save</code>并按提示确认保存。</p>
+<h2 id="重点回顾"><a href="#重点回顾" class="headerlink" title="重点回顾"></a>重点回顾</h2><p>链路聚合的重点不是把多根网线“接上”，而是让两端对成员身份、活动资格和业务承载形成一致配置。五项重点见表 6。</p>
+<p style="text-align: center;"><small>表 6 链路聚合重点回顾</small></p>
+
+<table>
+<thead>
+<tr>
+<th>知识点</th>
+<th>要掌握的结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>链路聚合的目的</td>
+<td>多成员组成逻辑接口，增加总容量、分担流量并提供链路备份；单流通常仍受单成员限制</td>
+</tr>
+<tr>
+<td>链路聚合的条件</td>
+<td>同类型、同速率、双工一致，两端接线、模式、成员关系和业务属性正确，流控兼容，数量符合规格</td>
+</tr>
+<tr>
+<td>链路聚合的方式及区别</td>
+<td>手工模式无LACP；静态LACP人工创建和加口、协议协商与维护；动态方式看平台能力和对端配置</td>
+</tr>
+<tr>
+<td>物理端口流量不均衡</td>
+<td>先查Selected与链路健康，再结合业务特征选择哈希字段；单流和少量大流无法保证平均</td>
+</tr>
+<tr>
+<td>聚合组下链路扩容</td>
+<td>查现状与资源，新口双端关闭后加组接线，启用并核对伙伴，按目标调整活动上限，验证故障与恢复，准备回退</td>
+</tr>
+</tbody></table>
+<h2 id="面试问题"><a href="#面试问题" class="headerlink" title="面试问题"></a>面试问题</h2><h3 id="链路聚合的目的是什么"><a href="#链路聚合的目的是什么" class="headerlink" title="链路聚合的目的是什么"></a>链路聚合的目的是什么</h3><p>链路聚合是把多个物理以太网接口组成一个逻辑接口，让多条成员链路共同承担业务。它既能提高多流业务的总带宽，也能在一条成员故障后保留其他转发路径。正确建立聚合后，这组平行链路作为一条逻辑链路参与二层拓扑计算。不过它提升的是聚合容量，普通单流通常只走一条成员，不能直接把两根千兆线理解成单个下载能跑两千兆。</p>
+<h3 id="建立聚合需要满足哪些条件"><a href="#建立聚合需要满足哪些条件" class="headerlink" title="建立聚合需要满足哪些条件"></a>建立聚合需要满足哪些条件</h3><p>我会先核对成员接口的类型、速率和双工，确认两端接线对应、流控配置兼容，接口没有被其他聚合组或业务占用。然后检查两端使用相匹配的聚合模式，成员数没有超过设备规格，业务VLAN在逻辑聚合接口上正确放行。LACP还要确认伙伴系统和聚合属性一致。验收时既看物理Up，也看成员是否Selected，最后再验证终端通信，不能只靠网口灯或配置存在来判断。</p>
+<h3 id="手工聚合与LACP有什么区别"><a href="#手工聚合与LACP有什么区别" class="headerlink" title="手工聚合与LACP有什么区别"></a>手工聚合与LACP有什么区别</h3><p>手工聚合由管理员建立和维护成员关系，没有LACP协商，符合条件的成员共同转发。它能响应物理口Down，但对错接和对端聚合配置缺少协议检查。静态LACP也需要手工建组和加口，区别是两端会交换LACPDU，协商成员资格并维护状态，还可以按活动上限安排备用链路。LACP不要求一定有备用口；没有合格备用时，故障后活动数量仍会减少。跨设备聚合还需要堆叠或M-LAG等能力，单独开LACP并不能实现。</p>
+<h3 id="成员端口流量不均衡，怎样处理"><a href="#成员端口流量不均衡，怎样处理" class="headerlink" title="成员端口流量不均衡，怎样处理"></a>成员端口流量不均衡，怎样处理</h3><p>我会先确认是不是所有预期成员都Selected，并排除接口错误、丢包和速率异常。成员正常后，再看业务流的数量和地址分布，以及当前使用的哈希字段。如果大量流量的目的MAC都是同一个网关，只按目的MAC分担就缺少区分度，可以结合设备能力改用源目的IP等更适合业务的字段，再用多源、多目的业务复查。只有一条大流时，改哈希也不能把这条流均分到所有成员；多流也会因流量大小和哈希碰撞而不完全平均，所以还要看是否真正存在拥塞。</p>
+<h3 id="现网聚合组怎样增加成员链路"><a href="#现网聚合组怎样增加成员链路" class="headerlink" title="现网聚合组怎样增加成员链路"></a>现网聚合组怎样增加成员链路</h3><p>先确认现有聚合健康、设备支持的成员数量，以及本次是增加活动带宽还是增加备用。新增端口在两端先关闭，核对无其他业务后加入原聚合组，配置好再接线、启用，检查物理状态、伙伴信息和Selected状态。如果原活动上限已经达到，需要按扩带宽目标同步调整两端上限，否则新口只会成为备用。完成后验证业务、多流分担及单成员故障恢复，保存配置。整个过程保留原有成员和工作模式；出现异常就先关闭新增链路、恢复原上限，再在关闭状态下移除新成员，避免退出聚合后形成普通二层环路。</p>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-08-datacom-14-eth-trunk"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/08/2026-12-08-datacom-14-eth-trunk/">https://www.ghib6.com/2026/12/08/2026-12-08-datacom-14-eth-trunk/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E7%BD%91%E7%BB%9C%E5%AE%9E%E9%AA%8C/">网络实验</a><a class="post-meta__tags" href="/tags/Eth-Trunk/">Eth-Trunk</a><a class="post-meta__tags" href="/tags/LACP/">LACP</a><a class="post-meta__tags" href="/tags/%E7%BD%91%E7%BB%9C%E5%8F%AF%E9%9D%A0%E6%80%A7/">网络可靠性</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-15-lab.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">数通15：VRRP</div></div><div class="info-2"><div class="info-item-1">链路聚合解决了“一根线断了怎么办”，但如果终端使用的网关设备整机故障，多接几根线也无法替它继续做三层转发。即使旁边还有另一台三层交换机，PC的默认网关没有改变，业务仍可能中断。 VRRP解决的就是默认网关的冗余问题：终端始终使用同一个虚拟网关地址，由当前的Master负责转发，故障后由Backup接替。下面按基本概述、工作原理、应用场景、配置案例展开。 说明：本文以IPv4、普通VRRP备份组为主，计时公式按VRRPv2解释。配置案例补充了接口号、上联网段和回程路由，使用传统S系列VRP命令示例。图是接线示意，实验写明步骤与预期，未声称已经完成eNSP实测；不启用特殊的Backup转发扩展。     基本概述VRRP把哪个地址交给终端VRRP全称是Virtual Router Redundancy Protocol，虚拟路由冗余协议。几台路由器或三层交换机组成一个虚拟路由器，终端把它的虚拟IP地址设为默认网关。正常情况下，同一备份组由一台Master承担虚拟网关的转发，其他设备处于Backup状态。 图 1 是一个单网段的例子。三台PC的地址分别是192.168.1.1/24、....</div></div></div></a><a class="pagination-related" href="/2026/12/04/2026-12-04-datacom-13-spanning-tree/" title="数通13：二层防环"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通13：二层防环</div></div><div class="info-2"><div class="info-item-1">为了避免一根线断了就断网，我们会给交换机增加备用链路。但以太网的冗余链路如果直接形成环路，广播和未知单播就可能反复绕行。生成树要做的事，是保留物理冗余，同时让当前的二层转发路径没有环路。 这一篇先看STP怎样选根、选端口，再看RSTP怎样加快收敛，最后用MSTP让不同VLAN使用不同的上联，并完成正常、断链和恢复三个阶段的验证。 说明：本文给出配置与预期，没有把未运行的eNSP实验写成实测结果。选举题按图中BID和等开销条件推导；综合实验补充的PC地址、域名及开销参数会明确说明。设备型号影响命令、实例数量和保护功能，操作前应核对镜像支持。     技术背景冗余为什么会变成环路环路可以来自有意部署的备份链路，也可以来自施工误接。交换机收到广播后向其他允许端口泛洪，帧绕环回来又会继续被转发，以太网帧也没有供交换机逐跳扣减的IP TTL。结果是链路带宽和设备资源被大量消耗。 同一个源MAC又可能从不同端口出现，MAC地址表的位置不断变化，形成地址漂移或震荡。广播风暴和MAC震荡会进一步影响正常业务，严重时造成中断。 防环的目标不是把所有备用线都拆掉，而是在可靠性和无环转发之间取得配合。...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-16-bfd-nqa/" title="数通16：BFD与NQA"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-16-bfd.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">数通16：BFD与NQA</div></div><div class="info-2"><div class="info-item-1">接口亮着，不代表整条路径都能转发。两台三层设备中间隔着交换机时，中间链路断开，两端网口仍然可以保持物理Up；静态路由也可能继续把流量送往失效路径。BFD和NQA就是补充这类检测能力的工具。 BFD侧重快速发现转发故障，NQA既能探测可达性，也能统计网络质量。下面按工作原理、应用场景、配置案例展开，两部分实验都写到故障与恢复。 说明：配置采用华为传统VRP语法示例，执行前用display version和命令帮助确认镜像支持BFD接口联动及NQA。文中是操作步骤与预期结果，未声称完成eNSP实测。原有地址保留，补充的中间交换机端口与NQA地址会分别说明。     BFD的工作原理BFD检测什么BFD即Bidirectional Forwarding Detection，双向转发检测。它在两个系统之间建立检测会话，通过检测报文判断转发路径是否仍然可用，再把状态变化交给静态路由、VRRP、OSPF等应用处理。 所谓介质无关、协议无关，是检测能力可以被不同链路和上层协议复用，不是配置一次就能自动检查每一层业务。BFD会话Up只证明所检测路径满足会话的连通条件，不能据此断言HTTP、DNS...</div></div></div></a><a class="pagination-related" href="/2026/12/11/2026-12-11-datacom-18-mlag/" title="数通18：M-LAG"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-11-datacom-18-topology.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-11</div><div class="info-item-2">数通18：M-LAG</div></div><div class="info-2"><div class="info-item-1">服务器有两张网卡，接到同一台交换机，可以防单根线断，却防不住整台交换机故障。把网卡分别接到两台交换机，又要解决一个问题：两台独立交换机，怎样让服务器把它们当成同一个聚合对端？M-LAG解决的就是这件事。 说明：下文使用传统华为DFS式M-LAG语法，设备必须支持DFS、peer-link和相应接口能力。普通eNSP交换机镜像不默认支持这些命令；先检查型号、版本和命令帮助。配置与故障现象是实验方案和预期，不是伪造的设备实测记录。     基本概述从链路冗余到设备冗余传统Eth-Trunk把两台设备之间的多条物理链路合成逻辑链路。单根成员线故障，其他成员仍可转发；但一端整机故障，所有成员口一起失效。链路多，不等于设备有备份。 堆叠加聚合可以把成员口分散到不同物理设备。不过堆叠使用统一管理与控制体系，还受到型号、版本和堆叠连接的兼容限制。这里的统一控制不表示所有业务都由一颗CPU逐包转发，业务转发仍可分布在成员上。 M-LAG全称Multichassis Link Aggregation Group，即跨设备链路聚合组。两台设备保持独立控制，通过peer-link协调，让接入侧看到一致...</div></div></div></a><a class="pagination-related" href="/2026/12/01/2026-12-01-datacom-11-dhcp/" title="数通11：DHCP"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-01-datacom-11-router.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-01</div><div class="info-item-2">数通11：DHCP</div></div><div class="info-2"><div class="info-item-1">给一台电脑手动填IP不难，但如果几百台终端都要逐个设置IP、掩码、网关和DNS，出错和重复劳动就会明显增加。DHCP把这些参数集中交给服务器管理，客户端接入后自动申请，离开后地址又能按租约回收。 这一篇按基本概念、部署、报文、中继、Snooping和规划展开。重点是把每组配置与报文、地址池和实际通信联系起来：拿到IP不等于网关正确，网关正确也不等于已经能访问外网。 说明：配置以常见eNSP AR、S5700命令为例。原有实验未标明的端口、VLAN与中继地址，在对应章节明确补充；每组按其独立条件操作，不混合地址。抓包图是读图样例，不是本篇重新运行的结果。本文提供复现步骤与预期，尚未进行完整eNSP实测，不预填客户端实际获得的地址。     DHCP基本概念为什么使用DHCP手动配置要求使用者理解网段、掩码、网关和DNS，容易填错、重号；移动到其他网络时又要重配。管理员还要维护分配记录，终端离线后留下的地址也不容易及时复用，因此灵活性、地址利用率和工作效率都受到影响。 DHCP是Dynamic Host Configuration Protocol，即动态主机配置协议，属于应用层，采...</div></div></div></a><a class="pagination-related" href="/2026/12/04/2026-12-04-datacom-13-spanning-tree/" title="数通13：二层防环"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-04-datacom-13-lab.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-04</div><div class="info-item-2">数通13：二层防环</div></div><div class="info-2"><div class="info-item-1">为了避免一根线断了就断网，我们会给交换机增加备用链路。但以太网的冗余链路如果直接形成环路，广播和未知单播就可能反复绕行。生成树要做的事，是保留物理冗余，同时让当前的二层转发路径没有环路。 这一篇先看STP怎样选根、选端口，再看RSTP怎样加快收敛，最后用MSTP让不同VLAN使用不同的上联，并完成正常、断链和恢复三个阶段的验证。 说明：本文给出配置与预期，没有把未运行的eNSP实验写成实测结果。选举题按图中BID和等开销条件推导；综合实验补充的PC地址、域名及开销参数会明确说明。设备型号影响命令、实例数量和保护功能，操作前应核对镜像支持。     技术背景冗余为什么会变成环路环路可以来自有意部署的备份链路，也可以来自施工误接。交换机收到广播后向其他允许端口泛洪，帧绕环回来又会继续被转发，以太网帧也没有供交换机逐跳扣减的IP TTL。结果是链路带宽和设备资源被大量消耗。 同一个源MAC又可能从不同端口出现，MAC地址表的位置不断变化，形成地址漂移或震荡。广播风暴和MAC震荡会进一步影响正常业务，严重时造成中断。 防环的目标不是把所有备用线都拆掉，而是在可靠性和无环转发之间取得配合。...</div></div></div></a><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-15-lab.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">数通15：VRRP</div></div><div class="info-2"><div class="info-item-1">链路聚合解决了“一根线断了怎么办”，但如果终端使用的网关设备整机故障，多接几根线也无法替它继续做三层转发。即使旁边还有另一台三层交换机，PC的默认网关没有改变，业务仍可能中断。 VRRP解决的就是默认网关的冗余问题：终端始终使用同一个虚拟网关地址，由当前的Master负责转发，故障后由Backup接替。下面按基本概述、工作原理、应用场景、配置案例展开。 说明：本文以IPv4、普通VRRP备份组为主，计时公式按VRRPv2解释。配置案例补充了接口号、上联网段和回程路由，使用传统S系列VRP命令示例。图是接线示意，实验写明步骤与预期，未声称已经完成eNSP实测；不启用特殊的Backup转发扩展。     基本概述VRRP把哪个地址交给终端VRRP全称是Virtual Router Redundancy Protocol，虚拟路由冗余协议。几台路由器或三层交换机组成一个虚拟路由器，终端把它的虚拟IP地址设为默认网关。正常情况下，同一备份组由一台Master承担虚拟网关的转发，其他设备处于Backup状态。 图 1 是一个单网段的例子。三台PC的地址分别是192.168.1.1/24、....</div></div></div></a><a class="pagination-related" href="/2026/12/08/2026-12-08-datacom-17-stack-css/" title="数通17：堆叠与集群"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-17-ring.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-08</div><div class="info-item-2">数通17：堆叠与集群</div></div><div class="info-2"><div class="info-item-1">两台交换机各自做网关，可以用VRRP实现主备。但它们仍然是两台独立设备，配置、路由和二层路径都要分别考虑。堆叠与集群换了一种组织方式：把多台物理设备组成一台逻辑交换机，统一管理，再把业务链路分散到不同成员上。 这一篇按概述、堆叠工作原理、拓扑改变、集群工作原理、配置案例展开。除了正常建组，也要看清主机故障、成员恢复、系统分裂时会发生什么。 说明：命令按传统华为S系列iStack、框式CSS语法整理。堆叠口、板卡和型号限制与硬件有关，普通eNSP镜像不能默认具备这些能力。下文提供配置与预期，没有伪造设备运行结果；涉及保存、下电和重启的操作仅供独立实验或维护窗口使用。     堆叠与集群概述iStack和CSS分别是什么iStack把多台支持相应特性的盒式交换机通过堆叠链路连接，逻辑上作为一台交换机。CSS是Cluster Switch System，把两台支持集群的框式交换机组成一个逻辑系统。 对网络管理来说，它们把多台设备变成一个配置和管理对象；对转发来说，业务接口仍分布在不同成员上，成员之间通过堆叠或集群链路交换必要的信息和流量。不是只把设备摆在一起，也不是任何同厂商交换机都能...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">40</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">121</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BD%91%E7%BB%9C%E5%8F%AF%E9%9D%A0%E6%80%A7"><span class="toc-number">1.</span> <span class="toc-text">网络可靠性</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%86%97%E4%BD%99%E8%A6%81%E8%A7%A3%E5%86%B3%E4%BB%80%E4%B9%88%E9%97%AE%E9%A2%98"><span class="toc-number">1.1.</span> <span class="toc-text">冗余要解决什么问题</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%A1%AC%E4%BB%B6%E5%86%97%E4%BD%99%E6%80%8E%E6%A0%B7%E5%8F%91%E6%8C%A5%E4%BD%9C%E7%94%A8"><span class="toc-number">1.2.</span> <span class="toc-text">硬件冗余怎样发挥作用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%93%BE%E8%B7%AF%E8%81%9A%E5%90%88"><span class="toc-number">2.</span> <span class="toc-text">链路聚合</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BB%8E%E5%A4%87%E7%94%A8%E9%93%BE%E8%B7%AF%E5%88%B0%E8%81%9A%E5%90%88%E9%93%BE%E8%B7%AF"><span class="toc-number">2.1.</span> <span class="toc-text">从备用链路到聚合链路</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%88%E5%88%86%E6%B8%85%E8%81%9A%E5%90%88%E7%BB%84%E5%92%8C%E6%88%90%E5%91%98%E6%8E%A5%E5%8F%A3"><span class="toc-number">2.2.</span> <span class="toc-text">先分清聚合组和成员接口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%8B%E5%B7%A5%E4%B8%8ELACP%E6%80%8E%E6%A0%B7%E9%80%89%E6%8B%A9"><span class="toc-number">2.3.</span> <span class="toc-text">手工与LACP怎样选择</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#LACP%E6%80%8E%E6%A0%B7%E7%A1%AE%E5%AE%9A%E6%B4%BB%E5%8A%A8%E9%93%BE%E8%B7%AF"><span class="toc-number">2.4.</span> <span class="toc-text">LACP怎样确定活动链路</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%85%8D%E7%BD%AE%E5%91%BD%E4%BB%A4"><span class="toc-number">3.</span> <span class="toc-text">配置命令</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%81%9A%E5%90%88%E5%89%8D%E5%85%88%E6%A0%B8%E5%AF%B9%E6%9D%A1%E4%BB%B6"><span class="toc-number">3.1.</span> <span class="toc-text">聚合前先核对条件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9F%BA%E6%9C%AC%E9%85%8D%E7%BD%AE%E4%B8%8E%E5%91%BD%E4%BB%A4%E7%89%88%E6%9C%AC"><span class="toc-number">3.2.</span> <span class="toc-text">基本配置与命令版本</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BC%98%E5%85%88%E7%BA%A7%E3%80%81%E8%B6%85%E6%97%B6%E4%B8%8E%E6%B7%B7%E5%90%88%E9%80%9F%E7%8E%87"><span class="toc-number">3.3.</span> <span class="toc-text">优先级、超时与混合速率</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%B4%BB%E5%8A%A8%E9%93%BE%E8%B7%AF%E4%B8%8A%E4%B8%8B%E9%99%90"><span class="toc-number">3.4.</span> <span class="toc-text">活动链路上下限</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%B4%9F%E8%BD%BD%E5%88%86%E6%8B%85%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%B9%B3%E5%9D%87"><span class="toc-number">3.5.</span> <span class="toc-text">负载分担为什么不平均</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%9F%A5%E8%AF%A2%E6%97%B6%E8%A6%81%E7%9C%8B%E4%BB%80%E4%B9%88"><span class="toc-number">3.6.</span> <span class="toc-text">查询时要看什么</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%EF%BC%9A%E4%B8%A4%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%BB%BA%E7%AB%8B%E8%81%9A%E5%90%88"><span class="toc-number">4.</span> <span class="toc-text">实验：两台交换机建立聚合</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8E%A5%E7%BA%BF%E4%B8%8E%E5%85%B1%E5%90%8C%E5%89%8D%E6%8F%90"><span class="toc-number">4.1.</span> <span class="toc-text">接线与共同前提</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%8B%E5%B7%A5%E8%81%9A%E5%90%88%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">4.2.</span> <span class="toc-text">手工聚合完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%9D%99%E6%80%81LACP%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">4.3.</span> <span class="toc-text">静态LACP完整配置</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%AE%9E%E6%93%8D%E6%80%9D%E8%80%83%EF%BC%9A%E6%AD%A3%E5%9C%A8%E4%BD%BF%E7%94%A8%E7%9A%84%E8%81%9A%E5%90%88%E7%BB%84%E6%80%8E%E6%A0%B7%E6%89%A9%E5%AE%B9"><span class="toc-number">5.</span> <span class="toc-text">实操思考：正在使用的聚合组怎样扩容</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%88%E7%A1%AE%E5%AE%9A%E5%A2%9E%E5%8A%A0%E7%9A%84%E6%98%AF%E5%B8%A6%E5%AE%BD%E8%BF%98%E6%98%AF%E5%A4%87%E7%94%A8"><span class="toc-number">5.1.</span> <span class="toc-text">先确定增加的是带宽还是备用</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%96%B0%E9%93%BE%E8%B7%AF%E5%85%88%E5%85%B3%E9%97%AD%EF%BC%8C%E5%86%8D%E9%85%8D%E7%BD%AE%E5%92%8C%E6%8E%A5%E7%BA%BF"><span class="toc-number">5.2.</span> <span class="toc-text">新链路先关闭，再配置和接线</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%A9%E5%AE%B9%E5%90%8E%E7%9A%84%E4%B8%A4%E7%AB%AF%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">5.3.</span> <span class="toc-text">扩容后的两端完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%80%8E%E6%A0%B7%E9%AA%8C%E6%94%B6%E5%92%8C%E5%9B%9E%E9%80%80"><span class="toc-number">5.4.</span> <span class="toc-text">怎样验收和回退</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE"><span class="toc-number">6.</span> <span class="toc-text">重点回顾</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%9D%A2%E8%AF%95%E9%97%AE%E9%A2%98"><span class="toc-number">7.</span> <span class="toc-text">面试问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%93%BE%E8%B7%AF%E8%81%9A%E5%90%88%E7%9A%84%E7%9B%AE%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">7.1.</span> <span class="toc-text">链路聚合的目的是什么</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%BB%BA%E7%AB%8B%E8%81%9A%E5%90%88%E9%9C%80%E8%A6%81%E6%BB%A1%E8%B6%B3%E5%93%AA%E4%BA%9B%E6%9D%A1%E4%BB%B6"><span class="toc-number">7.2.</span> <span class="toc-text">建立聚合需要满足哪些条件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%8B%E5%B7%A5%E8%81%9A%E5%90%88%E4%B8%8ELACP%E6%9C%89%E4%BB%80%E4%B9%88%E5%8C%BA%E5%88%AB"><span class="toc-number">7.3.</span> <span class="toc-text">手工聚合与LACP有什么区别</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%88%90%E5%91%98%E7%AB%AF%E5%8F%A3%E6%B5%81%E9%87%8F%E4%B8%8D%E5%9D%87%E8%A1%A1%EF%BC%8C%E6%80%8E%E6%A0%B7%E5%A4%84%E7%90%86"><span class="toc-number">7.4.</span> <span class="toc-text">成员端口流量不均衡，怎样处理</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%8E%B0%E7%BD%91%E8%81%9A%E5%90%88%E7%BB%84%E6%80%8E%E6%A0%B7%E5%A2%9E%E5%8A%A0%E6%88%90%E5%91%98%E9%93%BE%E8%B7%AF"><span class="toc-number">7.5.</span> <span class="toc-text">现网聚合组怎样增加成员链路</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/11/2026-12-11-datacom-18-mlag/" title="数通18：M-LAG"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-11-datacom-18-topology.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通18：M-LAG"/></a><div class="content"><a class="title" href="/2026/12/11/2026-12-11-datacom-18-mlag/" title="数通18：M-LAG">数通18：M-LAG</a><time datetime="2026-12-11T12:00:00.000Z" title="发表于 2026-12-11 12:00:00">2026-12-11</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-17-stack-css/" title="数通17：堆叠与集群"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-17-ring.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通17：堆叠与集群"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-17-stack-css/" title="数通17：堆叠与集群">数通17：堆叠与集群</a><time datetime="2026-12-08T12:00:00.000Z" title="发表于 2026-12-08 12:00:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-16-bfd-nqa/" title="数通16：BFD与NQA"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-16-bfd.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通16：BFD与NQA"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-16-bfd-nqa/" title="数通16：BFD与NQA">数通16：BFD与NQA</a><time datetime="2026-12-08T11:30:00.000Z" title="发表于 2026-12-08 11:30:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-15-lab.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通15：VRRP"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-15-vrrp/" title="数通15：VRRP">数通15：VRRP</a><time datetime="2026-12-08T11:10:00.000Z" title="发表于 2026-12-08 11:10:00">2026-12-08</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/2026-12-08-datacom-14-eth-trunk/" title="数通14：链路聚合"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-08-datacom-14-topology.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通14：链路聚合"/></a><div class="content"><a class="title" href="/2026/12/08/2026-12-08-datacom-14-eth-trunk/" title="数通14：链路聚合">数通14：链路聚合</a><time datetime="2026-12-08T10:00:00.000Z" title="发表于 2026-12-08 10:00:00">2026-12-08</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>
