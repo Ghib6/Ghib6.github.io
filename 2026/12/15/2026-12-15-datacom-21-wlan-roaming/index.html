@@ -1,0 +1,755 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数通21：无线漫游与认证 | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="同一部手机从 AP1 走到 AP2，为什么业务 VLAN 变了却还能用原来的 IP？用单 AC 三层漫游实验追踪报文，再看 802.1X、MAC 和 Portal 如何控制接入。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数通21：无线漫游与认证">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/15/2026-12-15-datacom-21-wlan-roaming/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="同一部手机从 AP1 走到 AP2，为什么业务 VLAN 变了却还能用原来的 IP？用单 AC 三层漫游实验追踪报文，再看 802.1X、MAC 和 Portal 如何控制接入。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png">
+<meta property="article:published_time" content="2026-12-15T09:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-18T08:07:33.459Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="NAC">
+<meta property="article:tag" content="WLAN">
+<meta property="article:tag" content="eNSP">
+<meta property="article:tag" content="无线漫游">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "数通21：无线漫游与认证",
+  "url": "https://www.ghib6.com/2026/12/15/2026-12-15-datacom-21-wlan-roaming/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png",
+  "datePublished": "2026-12-15T09:00:00.000Z",
+  "dateModified": "2026-12-18T08:07:33.459Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/15/2026-12-15-datacom-21-wlan-roaming/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数通21：无线漫游与认证',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">46</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">129</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">9</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">数通21：无线漫游与认证</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">数通21：无线漫游与认证</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-15T09:00:00.000Z" title="发表于 2026-12-15 09:00:00">2026-12-15</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-18T08:07:33.459Z" title="更新于 2026-12-18 08:07:33">2026-12-18</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E5%9F%BA%E7%A1%80/">数通基础</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">6.7k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>22分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/15/2026-12-15-datacom-21-wlan-roaming/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-18 08:07:33&quot;}" hidden></div><p>手机连着办公室的 Wi-Fi，从工位走到会议室，视频通话一直没断。查看控制器，手机已经从 AP1 切到了 AP2。奇怪的是，旁边刚连上 AP2 的同事拿到了 192.168.2 网段的地址，你的手机却还在用 192.168.1 网段的地址。</p>
+<p>两台手机连着同一个 AP，为什么网关还能不同？先看它们第一次从哪里接入，再沿着一份发往网关的报文找答案。</p>
+<span id="more"></span>
+
+<h2 id="无线漫游基本概述"><a href="#无线漫游基本概述" class="headerlink" title="无线漫游基本概述"></a>无线漫游基本概述</h2><h3 id="终端换了接入点，哪些信息要保留"><a href="#终端换了接入点，哪些信息要保留" class="headerlink" title="终端换了接入点，哪些信息要保留"></a>终端换了接入点，哪些信息要保留</h3><p>无线终端（STA）在不同 AP 的覆盖范围之间移动，切换关联的接入点，同时尽量保持现有业务连续，这个过程叫无线漫游。网络需要缩短重新认证的时间，延续已有的授权，并在跨网段移动时维持原来的 IP 地址和可用的转发路径。</p>
+<p>例如 AP1 在信道 1、AP2 在信道 6，两台都发布 Huawei。手机走进两边都能收到信号的区域，就有机会在旧链路断开前选到新 AP。这里需要重叠的是<strong>无线覆盖范围</strong>。两个 AP 可以工作在互不重叠的信道上。</p>
+<p>实际切换时机还取决于终端的选网策略。有的手机会一直连着较远的 AP。走到 AP2 旁边就开始记录“漫游后”的结果，很容易把一次根本没切换的测试当成成功。</p>
+<h3 id="部署前核对哪些条件"><a href="#部署前核对哪些条件" class="headerlink" title="部署前核对哪些条件"></a>部署前核对哪些条件</h3><ul>
+<li>参与漫游的 AP 提供相同的 SSID，安全策略、密钥和数据转发模式保持一致。SSID 模板和安全模板的对象名称可以不同，关键是生效配置相同。</li>
+<li>认证模板里的认证方式和参数要匹配。例如同名网络一边使用共享口令，另一边要求企业证书，终端无法沿用原来的认证条件。</li>
+<li>两侧要有可用的覆盖重叠区。终端若已经脱离旧网络很久才找到新 AP，原来的会话可能已被清理。</li>
+<li>跨 AC 时，按同一漫游组方案配置组名和成员，确保控制器间的隧道正常。三层直接转发场景还要在相关 AC 上创建前后两侧业务 VLAN，并核对实际转发路径。</li>
+</ul>
+<h3 id="读懂HAP、FAP、HAC和FAC"><a href="#读懂HAP、FAP、HAC和FAC" class="headerlink" title="读懂HAP、FAP、HAC和FAC"></a>读懂HAP、FAP、HAC和FAC</h3><p>假设 AP1、AP2 由 AC1 管理，AP3 由 AC2 管理。手机先连 AP1，再移到 AP2，这次是 AC 内漫游。继续从 AP2 移到 AP3，就发生了 AC 间漫游。表 1 中的角色都相对于同一台终端的本次会话来定义。</p>
+<p style="text-align: center;"><small>表 1 漫游过程中各设备的角色</small></p>
+
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+<th>从 AP1 漫游到 AP3 后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>HAP（Home AP）</td>
+<td>本次会话最初接入的 AP</td>
+<td>AP1</td>
+</tr>
+<tr>
+<td>FAP（Foreign AP）</td>
+<td>漫游后当前关联的 AP</td>
+<td>AP3</td>
+</tr>
+<tr>
+<td>HAC（Home AC）</td>
+<td>初次接入时所属的控制器</td>
+<td>AC1</td>
+</tr>
+<tr>
+<td>FAC（Foreign AC）</td>
+<td>漫游后当前所属的控制器</td>
+<td>AC2</td>
+</tr>
+<tr>
+<td>AC 间隧道</td>
+<td>漫游组成员间用于同步 AP、STA 信息并按需传送业务的 CAPWAP 隧道</td>
+<td>AC1 与 AC2 之间</td>
+</tr>
+<tr>
+<td>家乡代理</td>
+<td>能与原网关二层互通、替漫游用户中转报文的设备</td>
+<td>下文分别以 HAP 或 HAC 为例</td>
+</tr>
+</tbody></table>
+<p>手机经过 AP2 再到 AP3 时，AP2 是上一跳接入点。只要原漫游会话仍然有效，最初的 HAP 依然是 AP1。查故障时要把“前一个 AP”和“最初接入的 AP”分开看。</p>
+<h2 id="无线漫游类型与流量转发"><a href="#无线漫游类型与流量转发" class="headerlink" title="无线漫游类型与流量转发"></a>无线漫游类型与流量转发</h2><h3 id="二层和三层漫游怎样判断"><a href="#二层和三层漫游怎样判断" class="headerlink" title="二层和三层漫游怎样判断"></a>二层和三层漫游怎样判断</h3><p>先看用户业务，再看控制器归属。同一台 AC 完全可以管理两个不同的用户网段。反过来，两台 AC 下的 AP 也能接入同一个二层业务网络。</p>
+<p style="text-align: center;"><small>表 2 业务网络与漫游类型</small></p>
+
+<table>
+<thead>
+<tr>
+<th>漫游前</th>
+<th>漫游后</th>
+<th>判断</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>VLAN 10，原业务子网</td>
+<td>VLAN 10，同一二层业务子网</td>
+<td>二层漫游，原网关仍可直接到达</td>
+</tr>
+<tr>
+<td>VLAN 10</td>
+<td>VLAN 20，另一个业务子网</td>
+<td>三层漫游，需要保留到原网络的路径</td>
+</tr>
+<tr>
+<td>A 楼 VLAN 10</td>
+<td>B 楼也叫 VLAN 10，但使用不同 IP 子网</td>
+<td>按三层漫游规划，避免仅凭 VLAN 编号误判</td>
+</tr>
+</tbody></table>
+<p>在这里采用的华为 WLAN 模型中，AC 下发了业务 VLAN，却未必知道每个 VLAN 对应的实际子网。它会结合业务 VLAN 和漫游域标识来判断。两者都相同按二层处理，其中一项不同按三层处理。</p>
+<p>表 2 最后一行尤其容易出错。两栋楼复用相同 VLAN 编号，又沿用相同的默认漫游域值，AC 就缺少区分它们的依据。可以在支持的 VAP 模板视图用 <code>vlan-mobility-group ?</code> 查看漫游域 ID 的设置方法，给不同二层网络分配不同标识。这个值用于区分业务网络，和后面负责组织多台 AC 的漫游组用途不同。</p>
+<h3 id="四种转发模型"><a href="#四种转发模型" class="headerlink" title="四种转发模型"></a>四种转发模型</h3><p>沿用 <a href="/2026/12/14/2026-12-14-datacom-20-wlan-config/">无线网络配置</a> 里的两种转发方式。直接转发时，普通用户数据在 AP 进入本地业务 VLAN。隧道转发时，用户数据先交给 AC 解封装。漫游后，再看哪个位置能把报文交给原网关。</p>
+<p style="text-align: center;"><small>表 3 漫游类型与业务转发方式的组合</small></p>
+
+<table>
+<thead>
+<tr>
+<th>漫游类型</th>
+<th>VAP 转发方式</th>
+<th>漫游后上行报文从哪里进入业务网络</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>二层</td>
+<td>直接转发</td>
+<td>新 AP 本地接入原业务 VLAN</td>
+</tr>
+<tr>
+<td>二层</td>
+<td>隧道转发</td>
+<td>新 AP 把数据送到当前 AC，由它接入原业务网络</td>
+</tr>
+<tr>
+<td>三层</td>
+<td>直接转发</td>
+<td>以 HAP 为家乡代理时，数据经隧道回到原 AP，再进入原 VLAN</td>
+</tr>
+<tr>
+<td>三层</td>
+<td>隧道转发</td>
+<td>以 HAC 为家乡代理时，数据回到原 AC，在那里进入原 VLAN</td>
+</tr>
+</tbody></table>
+<p>二层漫游不需要额外绕回家乡代理。若原本就采用隧道转发，AP 到 AC 的数据隧道仍在使用。三层漫游则要解决另一个问题，终端还在用原地址，新 AP 所在的业务网段却已经变了。</p>
+<h3 id="同一台AC下，直接转发为什么也会走隧道"><a href="#同一台AC下，直接转发为什么也会走隧道" class="headerlink" title="同一台AC下，直接转发为什么也会走隧道"></a>同一台AC下，直接转发为什么也会走隧道</h3><p>以 VLAN 10 到 VLAN 20 为例。手机刚接入 AP1 时，发给原网关的帧由 AP1 送进 VLAN 10。切到 AP2 后，手机仍尝试访问 VLAN 10 的网关。若 AP2 直接把这份帧送入 VLAN 20，原网关就收不到它。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">直接转发</button><button type="button" class="tab">隧道转发</button></div><div class="tab-contents"><div class="tab-item-content active"><p>在 HAP 代理模型里，上行路径为 <strong>STA → AP2 → AC → AP1 → VLAN 10 网关</strong>。AP2 把漫游用户的报文交给 AC，AC 再通过隧道交给 AP1。AP1 把报文放回原业务 VLAN。下行报文从原网络到达 AP1 后，再经 AC 和 AP2 送给手机。</p>
+<p>这时 AP2 旁边刚上线的新用户仍由 AP2 直接送入 VLAN 20。两部手机走的路径不同，开头的两个地址也就解释得通了。</p></div><div class="tab-item-content"><p>漫游前的路径为 <strong>STA → AP1 → AC → VLAN 10 网关</strong>。漫游后变为 <strong>STA → AP2 → AC → VLAN 10 网关</strong>。同一台 AC 已经能接入原业务网络，保留原用户的 VLAN 映射即可，不用再把数据送回 AP1。</p>
+<p>对照上一条路径，少走了从 AC 返回原 AP 的一段。选择这种方式时还要核算 AC 和上联链路的集中转发能力。</p></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<h3 id="跨AC时多走了哪一段"><a href="#跨AC时多走了哪一段" class="headerlink" title="跨AC时多走了哪一段"></a>跨AC时多走了哪一段</h3><p>假设终端从 AC1 管理的 AP1 走到了 AC2 管理的 AP3。管理终端的控制器变了，AC2 需要知道原用户的身份、授权和归属。两台 AC 通过漫游组中的隧道交换这些信息。</p>
+<ul>
+<li>采用隧道转发且 HAC 代理时，上行经过 STA → FAP → FAC → HAC → 原网关。FAC 把数据送回 HAC，HAC 交给原业务网络。</li>
+<li>采用直接转发且 HAP 代理时，上行经过 STA → FAP → FAC → HAC → HAP → 原网关。HAC 还要把报文交回 HAP，才能进入原来的二层网络。</li>
+</ul>
+<p>沿返回方向检查时，可以从原网关开始，先找家乡代理，再找当前终端所在的 AP。若 AC 间隧道失效，两边的 AP 可能依然各自在线，跨控制器的用户状态和回送路径却无法正常衔接。</p>
+<h2 id="配置案例"><a href="#配置案例" class="headerlink" title="配置案例"></a>配置案例</h2><h3 id="跨AC时怎样配置漫游组"><a href="#跨AC时怎样配置漫游组" class="headerlink" title="跨AC时怎样配置漫游组"></a>跨AC时怎样配置漫游组</h3><p>先把跨 AC 的命令放在一起，方便与下面的单 AC 实验区分。假设两台 AC 已分别选定 10.10.1.1 和 10.10.2.1 作为 CAPWAP 源地址，且双向可达。在采用静态对等漫游组的两台 AC 上都配置同一份成员清单，包含本机和对端。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">wlan</span><br><span class="line">mobility-group name campus</span><br><span class="line">member ip-address 10.10.1.1</span><br><span class="line">member ip-address 10.10.2.1</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display mobility-group name campus</span><br></pre></td></tr></table></figure>
+
+<p>成员填实际的 CAPWAP 源地址。若控制器使用其他地址供管理员登录，不能直接拿登录地址替代。支持 IPv6 的版本可选 <code>member ipv6-address</code>，成员还可用 <code>description</code> 标注位置。检查组名、成员和对端链路状态，具体字段可对照<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_wlan/cn/content/wlan/05_edesk_sta_roam_fails/edesk_sta_roam_fails_edesk004.html">华为漫游组排查说明</a>。</p>
+<h3 id="单AC三层漫游的接线与地址"><a href="#单AC三层漫游的接线与地址" class="headerlink" title="单AC三层漫游的接线与地址"></a>单AC三层漫游的接线与地址</h3><p>本次实验只接一台 AC，跳过上面的跨 AC 漫游组配置。AC 旁挂，两台 AP 通过 VLAN 1000 与 AC 二层互通。AP1、AP2 分别使用业务 VLAN 100、101，采用直接转发。<strong>管理侧二层组网和用户侧三层漫游可以同时成立。</strong></p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png" alt="同一台STA从AP1移动到AP2，两台AP通过二层交换机接入汇聚和旁挂AC"></p>
+<p style="text-align: center;"><small>图 1 单AC双AP三层漫游实验</small></p>
+
+<p>图 1 中左右两个终端图标代表同一台 STA 在两个时刻的位置。另取一台终端首次接入 AP2 可以做对照，但不能拿它代替原终端的漫游记录。</p>
+<p style="text-align: center;"><small>表 4 实验地址、网关与DHCP规划</small></p>
+
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>VLAN</th>
+<th>网段或地址</th>
+<th>网关与 DHCP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>两台 AP 管理</td>
+<td>1000</td>
+<td>172.16.10.0&#x2F;24</td>
+<td>AC 的 172.16.10.254，兼作 CAPWAP 源地址</td>
+</tr>
+<tr>
+<td>AP1 首次接入用户</td>
+<td>100</td>
+<td>192.168.1.0&#x2F;24</td>
+<td>L3_SW 的 192.168.1.254</td>
+</tr>
+<tr>
+<td>AP2 首次接入用户</td>
+<td>101</td>
+<td>192.168.2.0&#x2F;24</td>
+<td>L3_SW 的 192.168.2.254</td>
+</tr>
+<tr>
+<td>汇聚与路由器互联</td>
+<td>4000</td>
+<td>172.16.0.0&#x2F;30</td>
+<td>L3_SW 取 .1，HX-Router 取 .2，静态配置</td>
+</tr>
+<tr>
+<td>HX-Router 环回口</td>
+<td>—</td>
+<td>8.8.8.8&#x2F;32</td>
+<td>本地 LoopBack0，无 DHCP</td>
+</tr>
+</tbody></table>
+<div class="note info simple"><p>补充参数包括 &#x2F;30 两端的分配、接入交换机下联口、两台 AP 的示例 MAC、组名和实验口令。这里的 8.8.8.8 是隔离实验内的路由器环回口，测试前确认路由指向 HX-Router。下面给出预期结果，未在 eNSP 中实测。</p>
+</div>
+
+<h3 id="交换机、路由器和AC完整配置"><a href="#交换机、路由器和AC完整配置" class="headerlink" title="交换机、路由器和AC完整配置"></a>交换机、路由器和AC完整配置</h3><p>先按图接线。L3_SW 的 GE0&#x2F;0&#x2F;1 接路由器 GE0&#x2F;0&#x2F;1，GE0&#x2F;0&#x2F;2 接 AC 的 GE0&#x2F;0&#x2F;1，GE0&#x2F;0&#x2F;3 接 L2_SW 的 GE0&#x2F;0&#x2F;1。L2_SW 的 GE0&#x2F;0&#x2F;2、3 分别接 AP1、AP2。AP 使用 FIT 模式、无标签管理和 DHCP 取址。</p>
+<p>两台 AP 共用无线名称 Huawei 和同一套安全参数。分别建两个 AP 组引用不同的 VAP，只有业务 VLAN 随接入位置改变。把 AC 配置里的两个示例 MAC 替换为各自真实 AP MAC。若出现改国家码或加入 AP 组会重置设备的提示，按实际环境核对并单独处理。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">L2_SW</button><button type="button" class="tab">L3_SW</button><button type="button" class="tab">HX-Router</button><button type="button" class="tab">AC</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname L2_SW</span><br><span class="line">vlan batch 100 101 1000</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101 1000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk pvid vlan 1000</span><br><span class="line">port trunk allow-pass vlan 100 101 1000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk pvid vlan 1000</span><br><span class="line">port trunk allow-pass vlan 100 101 1000</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname L3_SW</span><br><span class="line">vlan batch 100 101 1000 4000</span><br><span class="line">dhcp enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 4000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101 1000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101 1000</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 100</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">dhcp select interface</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 101</span><br><span class="line">ip address 192.168.2.254 24</span><br><span class="line">dhcp select interface</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 4000</span><br><span class="line">ip address 172.16.0.1 30</span><br><span class="line">quit</span><br><span class="line">ip route-static 8.8.8.8 32 172.16.0.2</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname HX-Router</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 172.16.0.2 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface LoopBack 0</span><br><span class="line">ip address 8.8.8.8 32</span><br><span class="line">quit</span><br><span class="line">ip route-static 192.168.1.0 24 172.16.0.1</span><br><span class="line">ip route-static 192.168.2.0 24 172.16.0.1</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname AC</span><br><span class="line">vlan batch 100 101 1000</span><br><span class="line">dhcp enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type trunk</span><br><span class="line">port trunk allow-pass vlan 100 101 1000</span><br><span class="line">quit</span><br><span class="line">interface Vlanif 1000</span><br><span class="line">ip address 172.16.10.254 24</span><br><span class="line">dhcp select interface</span><br><span class="line">quit</span><br><span class="line">capwap source interface vlanif 1000</span><br><span class="line">wlan</span><br><span class="line">regulatory-domain-profile name default</span><br><span class="line">country-code cn</span><br><span class="line">quit</span><br><span class="line">ap-group name floor1</span><br><span class="line">regulatory-domain-profile default</span><br><span class="line">quit</span><br><span class="line">ap-group name floor2</span><br><span class="line">regulatory-domain-profile default</span><br><span class="line">quit</span><br><span class="line">ap auth-mode mac-auth</span><br><span class="line">ap-id 0 ap-mac 60de-4476-e360</span><br><span class="line">ap-name AP1</span><br><span class="line">ap-group floor1</span><br><span class="line">quit</span><br><span class="line">ap-id 1 ap-mac 60de-4476-e361</span><br><span class="line">ap-name AP2</span><br><span class="line">ap-group floor2</span><br><span class="line">quit</span><br><span class="line">ssid-profile name roam</span><br><span class="line">ssid Huawei</span><br><span class="line">quit</span><br><span class="line">security-profile name roam</span><br><span class="line">security wpa2 psk pass-phrase RoamLab2026 aes</span><br><span class="line">quit</span><br><span class="line">vap-profile name roam100</span><br><span class="line">forward-mode direct-forward</span><br><span class="line">service-vlan vlan-id 100</span><br><span class="line">ssid-profile roam</span><br><span class="line">security-profile roam</span><br><span class="line">quit</span><br><span class="line">vap-profile name roam101</span><br><span class="line">forward-mode direct-forward</span><br><span class="line">service-vlan vlan-id 101</span><br><span class="line">ssid-profile roam</span><br><span class="line">security-profile roam</span><br><span class="line">quit</span><br><span class="line">ap-group name floor1</span><br><span class="line">vap-profile roam100 wlan 1 radio all</span><br><span class="line">quit</span><br><span class="line">ap-group name floor2</span><br><span class="line">vap-profile roam101 wlan 1 radio all</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>AP 启动时发出的 DHCP 请求没有标签。接入交换机靠 PVID 把请求放进 VLAN 1000，由 AC 给 AP 分配管理地址。手机接入后，AP 会给直接转发的用户数据打上业务标签，这时由 L3_SW 的 VLANIF 给手机分配地址。<strong>能在 AC 上看到 AP 在线，只验证了前一段。</strong></p>
+<p>两台 AP 下联口都放行了两个业务 VLAN。这是为了满足直接转发三层漫游的路径要求，相关端口可对照<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_wlan/cn/content/wlan/05_edesk_sta_roam_fails/edesk_sta_roam_fails_edesk003.html">华为漫游 VLAN 检查说明</a>。AC 上只创建业务 VLAN，用户网关仍放在 L3_SW，避免出现两个 DHCP 服务器同时回应手机。</p>
+<h3 id="逐项验收与故障恢复"><a href="#逐项验收与故障恢复" class="headerlink" title="逐项验收与故障恢复"></a>逐项验收与故障恢复</h3><p><strong>先确认两个接入点都能独立提供服务。</strong> 在 AC 上依次执行下面三条命令。两台 AP 应当处于正常状态，Huawei 应当在两边都已发布。让测试手机靠近 AP1 接入，记下当前 AP、终端实际使用的 MAC、IP 和默认网关。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">display ap all</span><br><span class="line">display vap ssid Huawei</span><br><span class="line">display station all</span><br></pre></td></tr></table></figure>
+
+<p><strong>再带着同一台手机走到 AP2。</strong> 测试前先 ping 原网关 192.168.1.254，再持续 ping 8.8.8.8。保持无线连接，在覆盖重叠区逐步移向 AP2。不要手动忘记网络、关闭无线或主动续租。回到这台 AC 上，先确认当前关联，再查同一个 MAC 的轨迹。下面的 MAC 要换成手机本次连接使用的值。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">display station all</span><br><span class="line">display station roam-track sta-mac 1234-5678-9abc</span><br></pre></td></tr></table></figure>
+
+<p style="text-align: center;"><small>表 5 接入和移动后的预期结果</small></p>
+
+<table>
+<thead>
+<tr>
+<th>观察时刻</th>
+<th>关联位置</th>
+<th>地址与网关</th>
+<th>还要核对什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>手机首次上线</td>
+<td>AP1</td>
+<td>192.168.1.x，网关 192.168.1.254</td>
+<td>环回口可达，记下完整 IP</td>
+</tr>
+<tr>
+<td>原手机移动后</td>
+<td>AP2</td>
+<td>完整 IP 和网关都保持原值</td>
+<td>有 AP1 到 AP2 的漫游记录，环回口继续可达</td>
+</tr>
+<tr>
+<td>另一台新手机首次上线</td>
+<td>AP2</td>
+<td>192.168.2.x，网关 192.168.2.254</td>
+<td>同样能访问环回口</td>
+</tr>
+</tbody></table>
+<p>第三行解释了开头的现象。新手机直接使用 VLAN 101，原手机仍要回到 VLAN 100 访问原网关。还可以让第二台手机走回 AP1，检查它能否保留 192.168.2.x。这样两条回程路由都能测到。</p>
+<div class="note warning simple"><p>只看 ping 很容易漏掉一次断线重连。切换期间记录丢包次数和中断时长，再对照关联 AP、漫游轨迹和原地址。若手机取得 192.168.2.x 后恢复通信，只能说明新网段可用，这次保留地址的目标没有达到。</p>
+</div>
+
+<p><strong>做一次有对照的排查。</strong> 在隔离实验里，先让第二台手机断开，在 L2_SW 上暂时撤掉 AP2 端口的 VLAN 101。让第二台手机重新申请地址，观察 AC 上 AP2 的状态和手机能否拿到新租约。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">undo port trunk allow-pass vlan 101</span><br><span class="line">display this</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>管理 VLAN 1000 仍然通，AP2 可以保持在线，但新用户的 DHCP 请求到不了 VLANIF101。恢复放行后让手机重新申请地址，再测一次网关和环回口。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port trunk allow-pass vlan 101</span><br><span class="line">display this</span><br><span class="line">return</span><br></pre></td></tr></table></figure>
+
+<p>如果两台手机首次上线都正常，只有移动失败，先查是否真的换了 AP，再比对两个 VAP 的安全、认证和转发配置。如果移动后原网关仍然通，只有环回口不通，检查 L3_SW 到 8.8.8.8 的路由，以及 HX-Router 到<strong>原手机网段</strong>的回程路由。</p>
+<h2 id="无线认证基本概述"><a href="#无线认证基本概述" class="headerlink" title="无线认证基本概述"></a>无线认证基本概述</h2><p>同一个会议室里，员工电脑要访问内部系统，访客只需要上网，打印机只需要和打印服务器通信。前面的共享口令能让三类设备连上 Wi-Fi。有人离职、访客到期或者电脑缺少安全补丁时，管理员还需要单独控制每个用户能访问哪些资源。</p>
+<p>网络准入控制（NAC）把这件事分给三方。</p>
+<ul>
+<li><strong>终端</strong>发起接入。员工电脑能提交账号或证书，打印机可能只能发出正常的业务报文。</li>
+<li><strong>准入设备</strong>在这个组网里由 AC 担任。它根据认证和授权结果执行放行、拒绝、隔离或限制访问。例如让缺少补丁的终端只能访问修复服务。</li>
+<li><strong>准入服务器</strong>负责核验身份、返回权限。配合管理、病毒库和补丁服务器，还可以检查终端状态、记录上线和下线时间、审计访问行为。</li>
+</ul>
+<p>AAA 中的认证回答“你是谁”，授权决定“能访问哪里”，计费可以记录“用了多久、用了多少流量”。访客能登录却打不开内部系统，先看授权范围。只给访客开放互联网时，这就是预期结果。</p>
+<h2 id="无线认证方式"><a href="#无线认证方式" class="headerlink" title="无线认证方式"></a>无线认证方式</h2><h3 id="员工电脑怎样完成802-1X认证"><a href="#员工电脑怎样完成802-1X认证" class="headerlink" title="员工电脑怎样完成802.1X认证"></a>员工电脑怎样完成802.1X认证</h3><p>早上打开电脑，系统自动连上企业无线。用户没看到登录框，可能是系统自带的认证客户端已经使用保存的凭据或证书完成了交互。</p>
+<ol>
+<li>终端关联 AP 后，接入设备通过受控端口管理业务访问。认证完成前，终端可以先交换认证报文。</li>
+<li>客户端与接入设备通过 EAPOL 交换身份和认证信息。采用 EAP 中继时，AC 把 EAP 消息封装进 RADIUS 请求，交给认证服务器。</li>
+<li>服务器按选定的 EAP 方法完成校验，返回接受或拒绝。认证通过后，AC 按授权结果开放相应业务访问。</li>
+<li>客户端主动注销，或者设备检测到会话失效后，接入设备回收权限。启用计费时，还会记录本次会话的结束信息。</li>
+</ol>
+<p>排查时可以从服务器有没有收到请求入手。没有请求，先查终端是否启用 802.1X、VAP 有没有引用认证模板。已经返回拒绝，就按失败原因检查账号、证书或认证方法。</p>
+<h3 id="打印机怎样用MAC认证"><a href="#打印机怎样用MAC认证" class="headerlink" title="打印机怎样用MAC认证"></a>打印机怎样用MAC认证</h3><p>假设打印机的地址是 MAC1。管理员先把 MAC1 登记到认证服务器。接入设备第一次从报文里发现这个地址，就可以按配置使用 MAC1 作为用户名和密码发起认证。服务器匹配到打印机条目后，返回对应的访问权限。</p>
+<p>更换网卡后，原来能打印的设备可能突然无法接入。先对照设备上实际学到的 MAC 和服务器登记值，再检查两边使用的分隔符、大小写格式。MAC 地址可以被仿冒，给打印机分配的权限应当只覆盖它需要的业务。</p>
+<div class="note info simple"><p>实验里的 <code>ap auth-mode mac-auth</code> 用来确认哪台 AP 可以加入 AC。这里的 MAC 认证检查的是接入无线网络的终端。把 AP 登记到 AC 上，打印机并不会因此获得准入权限。</p>
+</div>
+
+<h3 id="访客连上无线后怎样打开Portal"><a href="#访客连上无线后怎样打开Portal" class="headerlink" title="访客连上无线后怎样打开Portal"></a>访客连上无线后怎样打开Portal</h3><p>访客先关联无线、获取 IP。此时处于认证前状态，允许访问 DHCP、DNS 和登录页面等必要资源。打开普通 HTTP 页面时，接入设备把请求引到 Portal 页面，用户再输入临时账号、密码或短信验证码。</p>
+<p>Portal 服务器负责展示页面并协调认证，接入设备根据认证结果更新权限。页面显示登录成功后，还要实际访问一个允许的目标，确认网关已经执行授权。遇到页面不弹出，可以先检查终端有没有地址、能否解析登录域名、认证前策略有没有放行页面所需的资源。</p>
+<h3 id="MAC旁路和MAC优先Portal怎么选"><a href="#MAC旁路和MAC优先Portal怎么选" class="headerlink" title="MAC旁路和MAC优先Portal怎么选"></a>MAC旁路和MAC优先Portal怎么选</h3><p><strong>员工和打印机共用接入环境</strong>时，可以考虑 MAC 旁路。接入设备先发起 802.1X 交互。打印机没有认证客户端，超时未响应，设备再用它的 MAC 地址向服务器查询。员工电脑已经提交凭据却被明确拒绝时，应检查失败原因，避免把输错密码当作哑终端处理。</p>
+<p><strong>访客在有效期内反复进出会场</strong>时，可以考虑 MAC 优先 Portal。首次接入没有有效记录，MAC 认证失败，访客通过网页完成认证。服务器按策略保存这次绑定。再次接入时，只要 MAC 仍匹配、记录仍有效，服务器就能直接返回授权。有效期结束或手机换了随机 MAC，用户可能再次看到登录页面。</p>
+<h3 id="微信认证里谁负责登录"><a href="#微信认证里谁负责登录" class="headerlink" title="微信认证里谁负责登录"></a>微信认证里谁负责登录</h3><p>早期商场 Wi-Fi 中的微信认证属于 Portal 的一种应用。客户端通过页面进入微信交互，微信服务器核验用户身份，Portal 服务器对接认证结果，接入设备负责放行。Portal 可以内置在 AC 上，也可以单独部署。这个例子用来理解四方分工，实际部署前要确认平台还提供对应接口。</p>
+<h2 id="无线认证配置流程"><a href="#无线认证配置流程" class="headerlink" title="无线认证配置流程"></a>无线认证配置流程</h2><p>假设在已有的 Huawei 无线之外再开一个访客网络。页面已经能打开，如何让认证策略只作用在访客身上？</p>
+<ol>
+<li><strong>配置接入模板。</strong> 根据终端选择 802.1X、MAC 或 Portal 接入模板。使用 Portal 时确定内置或外置服务器，检查认证前访问范围、请求超时和重试参数。</li>
+<li><strong>组合认证模板。</strong> 在认证模板里引用接入模板，确定单一认证或混合认证的先后顺序。关联相应的认证域和 AAA 方案，核对服务器、授权策略和会话时限。</li>
+<li><strong>在目标 VAP 引用认证模板。</strong> 把模板用于访客 VAP，再检查哪些 AP 组和射频发布了这个 VAP。员工 VAP 继续沿用原策略。</li>
+</ol>
+<p>验收时分别用未登录、已登录和已过期的访客测试。未登录时能打开认证页，登录后能访问授权目标且不能访问内部系统，到期后原权限被回收。三次结果能把页面可达、授权生效和会话清理分开验证。</p>
+<h2 id="重点回顾"><a href="#重点回顾" class="headerlink" title="重点回顾"></a>重点回顾</h2><h3 id="漫游前要满足哪些条件"><a href="#漫游前要满足哪些条件" class="headerlink" title="漫游前要满足哪些条件"></a>漫游前要满足哪些条件</h3><ul>
+<li>SSID 模板配置、安全模板配置和数据转发模式相同。SSID 和安全模板的名称可以不同。</li>
+<li>认证模板中的认证方式和认证参数相同。</li>
+<li>AP 之间有信号重叠区域。</li>
+<li>AC 间漫游时，相关 AC 的漫游组名称和成员相同。</li>
+<li>三层漫游直接转发时，漫游前后的 AC 上都要创建两侧业务 VLAN。</li>
+</ul>
+<p>常见的是 AC 内二层漫游和 AC 内三层漫游。业务 VLAN 和 IP 网段都相同，且属于同一二层网络时，按二层漫游处理。跨业务 VLAN 或子网时按三层漫游规划。三层漫游推荐优先考虑隧道转发，在前面以 HAC 为家乡代理的模型中，可以省掉回送 HAP 的一段路径。</p>
+<h3 id="三种认证方式怎样选"><a href="#三种认证方式怎样选" class="headerlink" title="三种认证方式怎样选"></a>三种认证方式怎样选</h3><p style="text-align: center;"><small>表 6 常见无线认证方式及其应用场景</small></p>
+
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>802.1X认证</th>
+<th>MAC认证</th>
+<th>Portal认证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>客户端需求</td>
+<td>需要</td>
+<td>不需要</td>
+<td>不需要</td>
+</tr>
+<tr>
+<td>优点</td>
+<td>安全性高</td>
+<td>无需安装客户端</td>
+<td>部署灵活</td>
+</tr>
+<tr>
+<td>缺点</td>
+<td>部署不灵活</td>
+<td>需登记MAC地址，管理复杂</td>
+<td>安全性不高</td>
+</tr>
+<tr>
+<td>适合场景</td>
+<td>新建网络、用户集中、信息安全要求严格的场景</td>
+<td>打印机、传真机等哑终端接入认证的场景</td>
+<td>用户分散、用户流动性大的场景</td>
+</tr>
+</tbody></table>
+<p>注：表中的客户端指专用认证客户端。很多操作系统已经内置 802.1X 功能。Portal 可以使用浏览器，实际安全性还取决于无线加密、页面传输保护和身份校验方式。</p>
+<h3 id="Portal服务器放在哪里"><a href="#Portal服务器放在哪里" class="headerlink" title="Portal服务器放在哪里"></a>Portal服务器放在哪里</h3><p><strong>外置 Portal</strong> 需要单独准备服务器和 Web 站点，页面可以自由开发，适合要对接访客审批或定制登录流程的企业。成本较高，维护也更复杂。</p>
+<p><strong>AC 内置 Portal</strong> 成本低、维护方便。常见版本的页面框架固定，只能简单修改图片和文字。如果只是给会议访客展示登录说明和账号输入框，先核对内置页面能否满足需求。</p>
+<h2 id="面试问题"><a href="#面试问题" class="headerlink" title="面试问题"></a>面试问题</h2><h3 id="怎么证明手机真的发生了三层漫游？"><a href="#怎么证明手机真的发生了三层漫游？" class="headerlink" title="怎么证明手机真的发生了三层漫游？"></a>怎么证明手机真的发生了三层漫游？</h3><p>我会先记录手机的 MAC、IP、网关和关联 AP，再让它保持业务连接走到另一个 AP。两边的业务 VLAN 和子网不同，控制器里同一个 MAC 有从 AP1 到 AP2 的轨迹，手机还保留原 IP 和网关，原来的业务也能继续，这几项合起来才能说明这次三层漫游成功了。</p>
+<h3 id="直接转发时为什么还会经过AC？"><a href="#直接转发时为什么还会经过AC？" class="headerlink" title="直接转发时为什么还会经过AC？"></a>直接转发时为什么还会经过AC？</h3><p>我会先看用户有没有跨网段移动。以这次实验的 HAP 代理方式为例，手机在 AP1 时，报文直接进入 VLAN 100。到了 AP2，手机还要找 VLAN 100 的网关。AP2 把这部分报文送到 AC，再由 AC 送回 AP1，从原来的 VLAN 出去。所以抓包时要区分首次上线和漫游后的流量。</p>
+<h3 id="两台AP都在线，为什么手机走过去就断网？"><a href="#两台AP都在线，为什么手机走过去就断网？" class="headerlink" title="两台AP都在线，为什么手机走过去就断网？"></a>两台AP都在线，为什么手机走过去就断网？</h3><p>我先看手机有没有切到 AP2。没切就检查覆盖重叠和终端选网。切过去却换了地址，我会查漫游轨迹、两侧安全和认证参数。地址没变但原网关不通，就沿着回到原 VLAN 的路径查隧道和端口放行。这样能先确定故障发生在关联、会话保持还是报文转发。</p>
+<h3 id="员工、打印机和访客怎么安排认证？"><a href="#员工、打印机和访客怎么安排认证？" class="headerlink" title="员工、打印机和访客怎么安排认证？"></a>员工、打印机和访客怎么安排认证？</h3><p>员工电脑我优先选 802.1X，方便按个人身份或设备证书授权。打印机不支持 802.1X 时，登记 MAC，只开放打印需要的资源。访客用 Portal 发临时权限，设置到期时间。如果要求当天进出不用反复登录，再加 MAC 优先 Portal，并确认终端在这个网络里使用的地址是否稳定。</p>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-15-datacom-21-wlan-roaming"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/15/2026-12-15-datacom-21-wlan-roaming/">https://www.ghib6.com/2026/12/15/2026-12-15-datacom-21-wlan-roaming/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/eNSP/">eNSP</a><a class="post-meta__tags" href="/tags/WLAN/">WLAN</a><a class="post-meta__tags" href="/tags/%E6%97%A0%E7%BA%BF%E6%BC%AB%E6%B8%B8/">无线漫游</a><a class="post-meta__tags" href="/tags/NAC/">NAC</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">数通22：无线高级特性</div></div><div class="info-2"><div class="info-item-1">上午九点，报告厅陆续坐满。前几排的同学已经能上网，后面进来的人也能连上 Hall，却一直停在“正在获取 IP 地址”。管理员查了两眼，发现 VLAN 100 的租约发完了，旁边 VLAN 101 还有一大半空着。 有人提议再装一台 AP。新 AP 接上线，拿到了管理地址，控制器上却找不到它。 两次都能看到 DHCP 的影子，排查方向却不同。第一次要看手机被分到了哪个业务 VLAN，第二次要看 DHCP 回给 AP 的报文里有没有告诉它去哪里找 AC。等两件事都处理好，还有一个问题要在开会前想清楚。主 AC 如果突然下线，谁来接管这些 AP 和已经入网的用户？   VLAN Pool同一个无线名称怎样用上多个网段一个 VAP 固定使用 VLAN 100 时，再加 AP 也不会给这个网段多出一个可用地址。扩大子网能增加地址数量，同时也扩大了广播域。报告厅这种人流集中的场所，可以让一个 SSID 对应多个较小的业务 VLAN。 VLAN Pool 把一组 VLAN 放进池里。用户上线时，设备先按算法给用户选 VLAN，随后 DHCP 服务器从对应的地址池分配 IP。假设第一台手机进入 ...</div></div></div></a><a class="pagination-related" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-20-office.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通20：无线网络配置</div></div><div class="info-2"><div class="info-item-1">给办公室装好 AP，控制器上显示在线，手机也搜到了 Wi-Fi，输入密码后却一直停在“正在获取 IP 地址”。这时先别急着重配 AP。沿着手机发出的第一份 DHCP 请求找一遍，往往能看出是哪段链路少放了一个 VLAN。 下面做两套独立实验。办公网把用户报文送到无线控制器 AC 再转发，校园网让 AP 直接把报文交给交换机。两套网络里的 AC 都是旁挂的，交换机要放行的 VLAN 却不同。   WLAN工作流程预览把 无线局域网概述 里的设备接起来后，可以分三次验收。 表 1 从AP上电到终端可用     阶段 谁在做什么 通过的依据    建立 CAPWAP AP 取得管理地址，发现 AC 并申请加入 AC 上对应 AP 的 State 为 nor   下发无线业务 AC 下发射频和虚拟接入点（VAP）参数 指定 AP、射频和 SSID 对应的 Status 为 ON   终端接入与转发 无线终端 STA 关联、认证、取得业务地址并访问目标 终端记录、地址、网关和实际业务测试均符合规划   前两行通过，仍要查第三行。比如 AP 从 VLAN 100 拿到了管理地址，手机却要从 ...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-20-office.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-14</div><div class="info-item-2">数通20：无线网络配置</div></div><div class="info-2"><div class="info-item-1">给办公室装好 AP，控制器上显示在线，手机也搜到了 Wi-Fi，输入密码后却一直停在“正在获取 IP 地址”。这时先别急着重配 AP。沿着手机发出的第一份 DHCP 请求找一遍，往往能看出是哪段链路少放了一个 VLAN。 下面做两套独立实验。办公网把用户报文送到无线控制器 AC 再转发，校园网让 AP 直接把报文交给交换机。两套网络里的 AC 都是旁挂的，交换机要放行的 VLAN 却不同。   WLAN工作流程预览把 无线局域网概述 里的设备接起来后，可以分三次验收。 表 1 从AP上电到终端可用     阶段 谁在做什么 通过的依据    建立 CAPWAP AP 取得管理地址，发现 AC 并申请加入 AC 上对应 AP 的 State 为 nor   下发无线业务 AC 下发射频和虚拟接入点（VAP）参数 指定 AP、射频和 SSID 对应的 Status 为 ON   终端接入与转发 无线终端 STA 关联、认证、取得业务地址并访问目标 终端记录、地址、网关和实际业务测试均符合规划   前两行通过，仍要查第三行。比如 AP 从 VLAN 100 拿到了管理地址，手机却要从 ...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通22：无线高级特性</div></div><div class="info-2"><div class="info-item-1">上午九点，报告厅陆续坐满。前几排的同学已经能上网，后面进来的人也能连上 Hall，却一直停在“正在获取 IP 地址”。管理员查了两眼，发现 VLAN 100 的租约发完了，旁边 VLAN 101 还有一大半空着。 有人提议再装一台 AP。新 AP 接上线，拿到了管理地址，控制器上却找不到它。 两次都能看到 DHCP 的影子，排查方向却不同。第一次要看手机被分到了哪个业务 VLAN，第二次要看 DHCP 回给 AP 的报文里有没有告诉它去哪里找 AC。等两件事都处理好，还有一个问题要在开会前想清楚。主 AC 如果突然下线，谁来接管这些 AP 和已经入网的用户？   VLAN Pool同一个无线名称怎样用上多个网段一个 VAP 固定使用 VLAN 100 时，再加 AP 也不会给这个网段多出一个可用地址。扩大子网能增加地址数量，同时也扩大了广播域。报告厅这种人流集中的场所，可以让一个 SSID 对应多个较小的业务 VLAN。 VLAN Pool 把一组 VLAN 放进池里。用户上线时，设备先按算法给用户选 VLAN，随后 DHCP 服务器从对应的地址池分配 IP。假设第一台手机进入 ...</div></div></div></a><a class="pagination-related" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-18</div><div class="info-item-2">中小企业网双出口实验</div></div><div class="info-2"><div class="info-item-1">五台交换机，为什么只剩一台不通第一次用电脑当堡垒机，管理地址一个也 ping 不通。查 Windows 路由表，去 10.0.1.2 的包居然从家里的 WiFi 出去了。换到环回网卡、补上路由后，核心和三台交换机都回了包，偏偏接监控的 Access-SW3 还是超时。 当时我一直在看堡垒机接入的 SJZX-SW。翻了半天，连一条 ACL 都没有。最后查到拦截的位置在核心，方向是 Access-SW3 发回来的那一侧。 这篇把接线、配置和排查过程放在一起。看到超时时，先记下谁发、发给谁，再沿原路找回包。   先看拓扑 图中双线表示两条物理线组成一个 Eth-Trunk，虚线表示无线关联。ET 是 Eth-Trunk 的缩写，V 表示 VLAN。原方案用两台核心堆叠，这次在 eNSP 里用一台 S5700 模拟逻辑核心。断一根成员线可以测链路冗余，关掉这台核心，整个园区都会断。 三台 Router 分别模拟 Internet、ISP1、ISP2。Internet 的 LoopBack0 配 8.8.8.8/32，在实验里 ping 它只说明到达了模拟外网。企业出口用 AR3260，加...</div></div></div></a><a class="pagination-related" href="/2026/11/29/2026-11-29-network-lab-homework/" title="实验7综合实验作业解析"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-29-network-lab-homework-topology.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="info-item-2">实验7综合实验作业解析</div></div><div class="info-2"><div class="info-item-1">这个页面用来持续整理网络实验作业。以后有新的作业，会在本页按题目追加，原来的解析和链接保留，方便放在一起查。 先做下面这道全网互通题：三台路由器连成一条线，每台路由器下面接一台交换机，再接两台PC。线不多，但要同时满足“六个不同网段”“网关在路由器上”和“设备也能互相ping”，单靠给接口配IP还不够。   三路由器与六终端互通实验要求与拓扑 图 1 三路由器与六终端互通拓扑  图中有三个接入区域：AR1负责PC1、PC2，AR2负责PC3、PC4，AR3负责PC5、PC6。AR1与AR3没有直接连线，跨两端的报文必须经过AR2。 题目要求做到三件事：  六台PC分别处在不同网段，默认网关配置在对应路由器上。 每台交换机与上方路由器互联，两个PC都能通过这条上联访问自己的网关。 任意一台PC、路由器或交换机，都能ping通其他设备和PC的已配置IP地址。  这里把交换机也算进验收对象。 交换机只完成二层转发时，没有可供ping的管理IP；因此还要补一个管理地址，并让它知道怎样返回远端网段。 说明：原图给出了接线和六个网段，没有给掩码、PC主机地址、网关、VLAN及路由器互联地址。...</div></div></div></a><a class="pagination-related" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-16</div><div class="info-item-2">数通23：NAT地址转换</div></div><div class="info-2"><div class="info-item-1">公司新搭了一台 Web 服务器。坐在工位上，打开 192.168.1.10 就能看到首页。换成手机流量，页面一直转圈。奇怪的是，办公室里的电脑访问外面的网站一直很正常。 这两次访问，第一份报文从哪边来？员工先发请求，出口能记下这条连接。客户第一次来访时，出口收到的是一份发往公网地址的请求。要把它交给内网的 Web 服务器，出口还得提前知道该交给谁。   NAT技术概述为什么不同地方都能用同一个地址家里的电脑和咖啡店的收银机都可以叫 192.168.1.10。它们各自在自己的局域网中通信，地址相同也不冲突。可要让互联网上的服务器把响应送回来，仅凭这个地址就分不清该送到哪家了。 IPv4 公有地址由相关机构统一管理和分配。私有地址可以在不同组织内部重复使用，公网通常不承载这些私网前缀的路由。常用的三个私网地址块如下。 表 1 IPv4 私有地址范围     地址块 起始地址 结束地址    10.0.0.0&#x2F;8 10.0.0.0 10.255.255.255   172.16.0.0&#x2F;12 172.16.0.0 172.31.255.255   192.168.0...</div></div></div></a><a class="pagination-related" href="/2026/12/14/2026-12-14-datacom-19-wlan/" title="数通19：无线局域网概述"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-19-ap.jpeg" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-14</div><div class="info-item-2">数通19：无线局域网概述</div></div><div class="info-2"><div class="info-item-1">从工位走进会议室，手机上连着的还是同一个 Wi-Fi。打开无线详情，却发现接入点的 MAC 地址变了。再往走廊走几步，信号满格，视频会议反倒开始卡顿。 要解释这两个现象，先沿着手机发出的一帧数据走一遍，看看它在哪里从无线进入有线网络，谁在管理接入点，附近的设备又怎样共享信道。   WLAN概述什么是WLANWLAN（Wireless LAN）就是无线局域网。广义上，无线电波、红外线、激光等都可以代替局域网中的部分有线传输介质。日常接触最多的是基于 IEEE 802.11 的 Wi-Fi 网络。 以前电脑插网线，数据从网卡进入接入交换机，再到汇聚交换机和出口路由器。现在电脑通过 Wi-Fi 连接接入点（AP），AP 再把数据送进有线网络。无线延伸了局域网的接入范围，楼层里的交换机、网关和出口仍然各有分工。 从手机、电脑这类无线终端（STA）到 AP，使用的是 802.11 无线链路。从 AP 的上联口接入园区交换机，常见的是以太网链路。两侧的分界就在 AP。手机能搜到网络名，能证明它收到了无线信号，至于有线侧能否到达网关，还得往后看。 组建WLAN需要哪些设备一层楼装了十几台 AP...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">46</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">129</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">9</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%97%A0%E7%BA%BF%E6%BC%AB%E6%B8%B8%E5%9F%BA%E6%9C%AC%E6%A6%82%E8%BF%B0"><span class="toc-number">1.</span> <span class="toc-text">无线漫游基本概述</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%BB%88%E7%AB%AF%E6%8D%A2%E4%BA%86%E6%8E%A5%E5%85%A5%E7%82%B9%EF%BC%8C%E5%93%AA%E4%BA%9B%E4%BF%A1%E6%81%AF%E8%A6%81%E4%BF%9D%E7%95%99"><span class="toc-number">1.1.</span> <span class="toc-text">终端换了接入点，哪些信息要保留</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%83%A8%E7%BD%B2%E5%89%8D%E6%A0%B8%E5%AF%B9%E5%93%AA%E4%BA%9B%E6%9D%A1%E4%BB%B6"><span class="toc-number">1.2.</span> <span class="toc-text">部署前核对哪些条件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AF%BB%E6%87%82HAP%E3%80%81FAP%E3%80%81HAC%E5%92%8CFAC"><span class="toc-number">1.3.</span> <span class="toc-text">读懂HAP、FAP、HAC和FAC</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%97%A0%E7%BA%BF%E6%BC%AB%E6%B8%B8%E7%B1%BB%E5%9E%8B%E4%B8%8E%E6%B5%81%E9%87%8F%E8%BD%AC%E5%8F%91"><span class="toc-number">2.</span> <span class="toc-text">无线漫游类型与流量转发</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BA%8C%E5%B1%82%E5%92%8C%E4%B8%89%E5%B1%82%E6%BC%AB%E6%B8%B8%E6%80%8E%E6%A0%B7%E5%88%A4%E6%96%AD"><span class="toc-number">2.1.</span> <span class="toc-text">二层和三层漫游怎样判断</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9B%9B%E7%A7%8D%E8%BD%AC%E5%8F%91%E6%A8%A1%E5%9E%8B"><span class="toc-number">2.2.</span> <span class="toc-text">四种转发模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%90%8C%E4%B8%80%E5%8F%B0AC%E4%B8%8B%EF%BC%8C%E7%9B%B4%E6%8E%A5%E8%BD%AC%E5%8F%91%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B9%9F%E4%BC%9A%E8%B5%B0%E9%9A%A7%E9%81%93"><span class="toc-number">2.3.</span> <span class="toc-text">同一台AC下，直接转发为什么也会走隧道</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%B7%A8AC%E6%97%B6%E5%A4%9A%E8%B5%B0%E4%BA%86%E5%93%AA%E4%B8%80%E6%AE%B5"><span class="toc-number">2.4.</span> <span class="toc-text">跨AC时多走了哪一段</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%85%8D%E7%BD%AE%E6%A1%88%E4%BE%8B"><span class="toc-number">3.</span> <span class="toc-text">配置案例</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%B7%A8AC%E6%97%B6%E6%80%8E%E6%A0%B7%E9%85%8D%E7%BD%AE%E6%BC%AB%E6%B8%B8%E7%BB%84"><span class="toc-number">3.1.</span> <span class="toc-text">跨AC时怎样配置漫游组</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8D%95AC%E4%B8%89%E5%B1%82%E6%BC%AB%E6%B8%B8%E7%9A%84%E6%8E%A5%E7%BA%BF%E4%B8%8E%E5%9C%B0%E5%9D%80"><span class="toc-number">3.2.</span> <span class="toc-text">单AC三层漫游的接线与地址</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BA%A4%E6%8D%A2%E6%9C%BA%E3%80%81%E8%B7%AF%E7%94%B1%E5%99%A8%E5%92%8CAC%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">3.3.</span> <span class="toc-text">交换机、路由器和AC完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%80%90%E9%A1%B9%E9%AA%8C%E6%94%B6%E4%B8%8E%E6%95%85%E9%9A%9C%E6%81%A2%E5%A4%8D"><span class="toc-number">3.4.</span> <span class="toc-text">逐项验收与故障恢复</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%97%A0%E7%BA%BF%E8%AE%A4%E8%AF%81%E5%9F%BA%E6%9C%AC%E6%A6%82%E8%BF%B0"><span class="toc-number">4.</span> <span class="toc-text">无线认证基本概述</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%97%A0%E7%BA%BF%E8%AE%A4%E8%AF%81%E6%96%B9%E5%BC%8F"><span class="toc-number">5.</span> <span class="toc-text">无线认证方式</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%91%98%E5%B7%A5%E7%94%B5%E8%84%91%E6%80%8E%E6%A0%B7%E5%AE%8C%E6%88%90802-1X%E8%AE%A4%E8%AF%81"><span class="toc-number">5.1.</span> <span class="toc-text">员工电脑怎样完成802.1X认证</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%89%93%E5%8D%B0%E6%9C%BA%E6%80%8E%E6%A0%B7%E7%94%A8MAC%E8%AE%A4%E8%AF%81"><span class="toc-number">5.2.</span> <span class="toc-text">打印机怎样用MAC认证</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%BF%E5%AE%A2%E8%BF%9E%E4%B8%8A%E6%97%A0%E7%BA%BF%E5%90%8E%E6%80%8E%E6%A0%B7%E6%89%93%E5%BC%80Portal"><span class="toc-number">5.3.</span> <span class="toc-text">访客连上无线后怎样打开Portal</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#MAC%E6%97%81%E8%B7%AF%E5%92%8CMAC%E4%BC%98%E5%85%88Portal%E6%80%8E%E4%B9%88%E9%80%89"><span class="toc-number">5.4.</span> <span class="toc-text">MAC旁路和MAC优先Portal怎么选</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%BE%AE%E4%BF%A1%E8%AE%A4%E8%AF%81%E9%87%8C%E8%B0%81%E8%B4%9F%E8%B4%A3%E7%99%BB%E5%BD%95"><span class="toc-number">5.5.</span> <span class="toc-text">微信认证里谁负责登录</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%97%A0%E7%BA%BF%E8%AE%A4%E8%AF%81%E9%85%8D%E7%BD%AE%E6%B5%81%E7%A8%8B"><span class="toc-number">6.</span> <span class="toc-text">无线认证配置流程</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE"><span class="toc-number">7.</span> <span class="toc-text">重点回顾</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%BC%AB%E6%B8%B8%E5%89%8D%E8%A6%81%E6%BB%A1%E8%B6%B3%E5%93%AA%E4%BA%9B%E6%9D%A1%E4%BB%B6"><span class="toc-number">7.1.</span> <span class="toc-text">漫游前要满足哪些条件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%89%E7%A7%8D%E8%AE%A4%E8%AF%81%E6%96%B9%E5%BC%8F%E6%80%8E%E6%A0%B7%E9%80%89"><span class="toc-number">7.2.</span> <span class="toc-text">三种认证方式怎样选</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Portal%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%94%BE%E5%9C%A8%E5%93%AA%E9%87%8C"><span class="toc-number">7.3.</span> <span class="toc-text">Portal服务器放在哪里</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%9D%A2%E8%AF%95%E9%97%AE%E9%A2%98"><span class="toc-number">8.</span> <span class="toc-text">面试问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%80%8E%E4%B9%88%E8%AF%81%E6%98%8E%E6%89%8B%E6%9C%BA%E7%9C%9F%E7%9A%84%E5%8F%91%E7%94%9F%E4%BA%86%E4%B8%89%E5%B1%82%E6%BC%AB%E6%B8%B8%EF%BC%9F"><span class="toc-number">8.1.</span> <span class="toc-text">怎么证明手机真的发生了三层漫游？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%9B%B4%E6%8E%A5%E8%BD%AC%E5%8F%91%E6%97%B6%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E4%BC%9A%E7%BB%8F%E8%BF%87AC%EF%BC%9F"><span class="toc-number">8.2.</span> <span class="toc-text">直接转发时为什么还会经过AC？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E5%8F%B0AP%E9%83%BD%E5%9C%A8%E7%BA%BF%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E6%89%8B%E6%9C%BA%E8%B5%B0%E8%BF%87%E5%8E%BB%E5%B0%B1%E6%96%AD%E7%BD%91%EF%BC%9F"><span class="toc-number">8.3.</span> <span class="toc-text">两台AP都在线，为什么手机走过去就断网？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%91%98%E5%B7%A5%E3%80%81%E6%89%93%E5%8D%B0%E6%9C%BA%E5%92%8C%E8%AE%BF%E5%AE%A2%E6%80%8E%E4%B9%88%E5%AE%89%E6%8E%92%E8%AE%A4%E8%AF%81%EF%BC%9F"><span class="toc-number">8.4.</span> <span class="toc-text">员工、打印机和访客怎么安排认证？</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="中小企业网双出口实验"/></a><div class="content"><a class="title" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验">中小企业网双出口实验</a><time datetime="2026-12-18T15:56:00.000Z" title="发表于 2026-12-18 15:56:00">2026-12-18</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通23：NAT地址转换"/></a><div class="content"><a class="title" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换">数通23：NAT地址转换</a><time datetime="2026-12-16T16:30:00.000Z" title="发表于 2026-12-16 16:30:00">2026-12-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通22：无线高级特性"/></a><div class="content"><a class="title" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性">数通22：无线高级特性</a><time datetime="2026-12-15T10:30:00.000Z" title="发表于 2026-12-15 10:30:00">2026-12-15</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/15/2026-12-15-datacom-21-wlan-roaming/" title="数通21：无线漫游与认证"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通21：无线漫游与认证"/></a><div class="content"><a class="title" href="/2026/12/15/2026-12-15-datacom-21-wlan-roaming/" title="数通21：无线漫游与认证">数通21：无线漫游与认证</a><time datetime="2026-12-15T09:00:00.000Z" title="发表于 2026-12-15 09:00:00">2026-12-15</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-20-office.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通20：无线网络配置"/></a><div class="content"><a class="title" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置">数通20：无线网络配置</a><time datetime="2026-12-14T14:00:00.000Z" title="发表于 2026-12-14 14:00:00">2026-12-14</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>
