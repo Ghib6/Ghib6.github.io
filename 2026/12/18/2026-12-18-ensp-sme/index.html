@@ -1,0 +1,846 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>中小企业网双出口实验 | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="在 eNSP 搭一张 20 台设备的企业网。跟着有线 PC、无线 AP 和堡垒机走三条路径，查清 VLAN 标签、DHCP、双出口 NAT 和 ACL 回包。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="中小企业网双出口实验">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/18/2026-12-18-ensp-sme/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="在 eNSP 搭一张 20 台设备的企业网。跟着有线 PC、无线 AP 和堡垒机走三条路径，查清 VLAN 标签、DHCP、双出口 NAT 和 ACL 回包。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png">
+<meta property="article:published_time" content="2026-12-18T15:56:00.000Z">
+<meta property="article:modified_time" content="2026-12-23T03:01:23.742Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="ACL">
+<meta property="article:tag" content="NAT">
+<meta property="article:tag" content="VLAN">
+<meta property="article:tag" content="WLAN">
+<meta property="article:tag" content="eNSP">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "中小企业网双出口实验",
+  "url": "https://www.ghib6.com/2026/12/18/2026-12-18-ensp-sme/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png",
+  "datePublished": "2026-12-18T15:56:00.000Z",
+  "dateModified": "2026-12-23T03:01:23.742Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/18/2026-12-18-ensp-sme/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '中小企业网双出口实验',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">48</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">10</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">中小企业网双出口实验</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">中小企业网双出口实验</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-18T15:56:00.000Z" title="发表于 2026-12-18 15:56:00">2026-12-18</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-23T03:01:23.742Z" title="更新于 2026-12-23 03:01:23">2026-12-23</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E5%AE%9E%E6%88%98/">数通实战</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">6.5k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>29分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/18/2026-12-18-ensp-sme/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-23 03:01:23&quot;}" hidden></div><h2 id="五台交换机，为什么只剩一台不通"><a href="#五台交换机，为什么只剩一台不通" class="headerlink" title="五台交换机，为什么只剩一台不通"></a>五台交换机，为什么只剩一台不通</h2><p>第一次用电脑当堡垒机，管理地址一个也 ping 不通。查 Windows 路由表，去 <code>10.0.1.2</code> 的包居然从家里的 WiFi 出去了。换到环回网卡、补上路由后，核心和三台交换机都回了包，偏偏接监控的 Access-SW3 还是超时。</p>
+<p>当时我一直在看堡垒机接入的 SJZX-SW。翻了半天，连一条 ACL 都没有。最后查到拦截的位置在核心，方向是 <strong>Access-SW3 发回来的那一侧</strong>。</p>
+<p>这篇把接线、配置和排查过程放在一起。看到超时时，先记下谁发、发给谁，再沿原路找回包。</p>
+<span id="more"></span>
+
+<h2 id="先看拓扑"><a href="#先看拓扑" class="headerlink" title="先看拓扑"></a>先看拓扑</h2><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-topology.png" alt="双 ISP 经 AR3260 接入单台核心，六组双链路连接出口、数据中心、AC 和三台接入交换机"></p>
+<p>图中双线表示两条物理线组成一个 Eth-Trunk，虚线表示无线关联。ET 是 Eth-Trunk 的缩写，V 表示 VLAN。原方案用两台核心堆叠，这次在 eNSP 里用一台 S5700 模拟逻辑核心。<strong>断一根成员线可以测链路冗余，关掉这台核心，整个园区都会断。</strong></p>
+<p>三台 Router 分别模拟 Internet、ISP1、ISP2。Internet 的 LoopBack0 配 <code>8.8.8.8/32</code>，在实验里 ping 它只说明到达了模拟外网。企业出口用 AR3260，加两块 1GEC 板卡。SJZX-SW 和三台接入交换机都用 S3700，旁挂 AC6005，AP 用 AP6050。</p>
+<h3 id="六组双线接到哪里"><a href="#六组双线接到哪里" class="headerlink" title="六组双线接到哪里"></a>六组双线接到哪里</h3><p>下表核心端的 1、2 代表 GE0&#x2F;0&#x2F;1、GE0&#x2F;0&#x2F;2，其余类推。编号按这次通过管理网测试的工程整理。自己搭时，先对照线两端的物理口，再找聚合口。</p>
+<table>
+<thead>
+<tr>
+<th>核心聚合口</th>
+<th>核心 GE</th>
+<th>对端及成员口</th>
+<th>允许通过的 VLAN</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ET1</td>
+<td>1、2</td>
+<td>Gateway-RT GE1&#x2F;0&#x2F;0、GE2&#x2F;0&#x2F;0</td>
+<td>3000</td>
+</tr>
+<tr>
+<td>ET2</td>
+<td>3、4</td>
+<td>SJZX-SW GE0&#x2F;0&#x2F;1、2</td>
+<td>8、31、1000、4000</td>
+</tr>
+<tr>
+<td>ET3</td>
+<td>5、6</td>
+<td>WLAN-AC GE0&#x2F;0&#x2F;1、2</td>
+<td>3050、4000</td>
+</tr>
+<tr>
+<td>ET4</td>
+<td>7、8</td>
+<td>Access-SW1 GE0&#x2F;0&#x2F;1、2</td>
+<td>500、4000</td>
+</tr>
+<tr>
+<td>ET5</td>
+<td>9、10</td>
+<td>Access-SW2 GE0&#x2F;0&#x2F;1、2</td>
+<td>600、700、3050、4000</td>
+</tr>
+<tr>
+<td>ET6</td>
+<td>11、12</td>
+<td>Access-SW3 GE0&#x2F;0&#x2F;1、2</td>
+<td>1000、4000</td>
+</tr>
+</tbody></table>
+<p>其余设备怎么接？PC、打印机分别接 SW1 的 E0&#x2F;0&#x2F;1、2。AP 接 SW2 的 E0&#x2F;0&#x2F;1，监控接 SW3 的 E0&#x2F;0&#x2F;1。SJZX-SW 的 E0&#x2F;0&#x2F;1、2、3 依次接 NVR、Cloud、OA。官网 Server 直接接出口 GE0&#x2F;0&#x2F;2。PC 模拟打印机和摄像头，Server 模拟 NVR、OA 和官网，两台 STA 分别扮演员工和访客。合计 20 台设备、24 条有线链路。</p>
+<h3 id="地址和网关"><a href="#地址和网关" class="headerlink" title="地址和网关"></a>地址和网关</h3><table>
+<thead>
+<tr>
+<th>用途</th>
+<th>VLAN</th>
+<th>网段</th>
+<th>网关与终端</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>有线办公</td>
+<td>500</td>
+<td>172.16.0.0&#x2F;23</td>
+<td>172.16.0.1，打印机 172.16.0.10</td>
+</tr>
+<tr>
+<td>员工 huawei</td>
+<td>600</td>
+<td>172.16.8.0&#x2F;22</td>
+<td>172.16.8.1</td>
+</tr>
+<tr>
+<td>访客 fangke</td>
+<td>700</td>
+<td>172.16.12.0&#x2F;23</td>
+<td>172.16.12.1</td>
+</tr>
+<tr>
+<td>监控与 NVR</td>
+<td>1000</td>
+<td>172.16.128.0&#x2F;21</td>
+<td>172.16.128.1，NVR 172.16.128.10</td>
+</tr>
+<tr>
+<td>堡垒机</td>
+<td>31</td>
+<td>172.31.0.0&#x2F;24</td>
+<td>172.31.0.1，电脑 172.31.0.10</td>
+</tr>
+<tr>
+<td>办公 OA</td>
+<td>8</td>
+<td>172.31.8.0&#x2F;24</td>
+<td>172.31.8.1，OA 172.31.8.10</td>
+</tr>
+<tr>
+<td>官网</td>
+<td>直连</td>
+<td>172.31.9.0&#x2F;24</td>
+<td>出口 172.31.9.1，Server 172.31.9.10</td>
+</tr>
+<tr>
+<td>核心到出口</td>
+<td>3000</td>
+<td>10.10.0.0&#x2F;30</td>
+<td>核心 .1，出口 .2</td>
+</tr>
+<tr>
+<td>AP 管理</td>
+<td>3050</td>
+<td>10.0.0.0&#x2F;24</td>
+<td>AC 10.0.0.1</td>
+</tr>
+<tr>
+<td>设备管理</td>
+<td>4000</td>
+<td>10.0.1.0&#x2F;24</td>
+<td>核心 .1，SW1～3 依次 .2～.4，SJZX .5，AC .6</td>
+</tr>
+</tbody></table>
+<p>终端固定地址和管理主机号是这次搭建时选的。核心给 500、600、700、1000 分配地址，排除打印机和 NVR 的固定 IP。AP 单独向 AC 申请地址。给无线员工分到 <code>172.16.11.254</code> 也正常，&#x2F;22 覆盖第三段 8 到 11。</p>
+<h2 id="跟着有线-PC-走到公网"><a href="#跟着有线-PC-走到公网" class="headerlink" title="跟着有线 PC 走到公网"></a>跟着有线 PC 走到公网</h2><h3 id="先把两条线变成一个逻辑口"><a href="#先把两条线变成一个逻辑口" class="headerlink" title="先把两条线变成一个逻辑口"></a>先把两条线变成一个逻辑口</h3><p>以 Access-SW1 为例。两端都先建聚合、加成员，再让两条链路同时转发。普通 Trunk 决定 VLAN 怎么通过，Eth-Trunk 把物理口组成一个逻辑口，两者能同时出现在同一个接口上。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">vlan batch 500 4000</span><br><span class="line">interface Eth-Trunk 4</span><br><span class="line"> mode lacp-static</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 500 4000</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line"> eth-trunk 4</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line"> eth-trunk 4</span><br><span class="line">quit</span><br><span class="line">interface Ethernet 0/0/1</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 500</span><br></pre></td></tr></table></figure>
+
+<p>核心侧 ET4 用 GE0&#x2F;0&#x2F;7 和 GE0&#x2F;0&#x2F;8。两边执行 <code>display eth-trunk 4</code>，看成员是否都为 <code>Selected</code>。一次稳定后的检查里，核心六组的 <code>Number Of Up Port In Trunk</code> 都是 2。</p>
+<p>实验调试时曾在聚合口关闭 STP，复现时建议保留交换机之间的生成树保护。LACP 只管理这一束线，额外接一根绕过聚合的线仍会形成环路。边缘端口只配在确认不会接入其他交换机的终端口。</p>
+<h3 id="VLAN-500-到底什么时候剥掉"><a href="#VLAN-500-到底什么时候剥掉" class="headerlink" title="VLAN 500 到底什么时候剥掉"></a>VLAN 500 到底什么时候剥掉</h3><p>PC 要访问 8.8.8.8，发现目的 IP 在网段外，就把帧交给默认网关 172.16.0.1。<strong>目的 IP 还是 8.8.8.8，目的 MAC 填网关的 MAC。</strong> 这是理解后面几步的关键。</p>
+<table>
+<thead>
+<tr>
+<th>抓包位置</th>
+<th>线上能看到什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PC 到 SW1</td>
+<td>无标签，进入 Access 口后归入 VLAN 500</td>
+</tr>
+<tr>
+<td>SW1 到核心</td>
+<td>802.1Q 标签 500，目的 MAC 是核心网关</td>
+</tr>
+<tr>
+<td>核心到 Gateway-RT</td>
+<td>新的二层帧，标签 3000，目的 MAC 是出口下一跳</td>
+</tr>
+<tr>
+<td>Gateway-RT 到 ISP</td>
+<td>本实验公网口不带标签，源 IP 已转换成公网口地址</td>
+</tr>
+</tbody></table>
+<p>原来的二层帧在核心做三层转发时终结。核心根据目的 IP 查路由，下一跳 <code>10.10.0.2</code> 位于 VLAN 3000，再用出口方向的 MAC 和标签封装。路由器靠下面的子接口接收带 3000 标签的帧。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">interface Eth-Trunk 1</span><br><span class="line"> undo portswitch</span><br><span class="line"> mode lacp-static</span><br><span class="line">quit</span><br><span class="line">interface Eth-Trunk 1.3000</span><br><span class="line"> dot1q termination vid 3000</span><br><span class="line"> ip address 10.10.0.2 30</span><br><span class="line"> arp broadcast enable</span><br></pre></td></tr></table></figure>
+
+<p>这里先切三层模式，再做 LACP。先配了聚合模式再执行 <code>undo portswitch</code>，本次 AR 会提示存在非默认配置。排查时先用 <code>display this</code> 看清已有配置。成员口用前表的两个扩展口。</p>
+<p>换一个目的地址试试。PC 访问同网段的打印机，直接 ARP 查询打印机的 MAC，SW1 就能完成转发。这个包不会经过核心的 VLANIF，也就不会换成 VLAN 3000。</p>
+<h3 id="两条缺省路由还要配回程"><a href="#两条缺省路由还要配回程" class="headerlink" title="两条缺省路由还要配回程"></a>两条缺省路由还要配回程</h3><table>
+<thead>
+<tr>
+<th>路径</th>
+<th>Internet GE</th>
+<th>ISP GE0&#x2F;0&#x2F;0</th>
+<th>ISP GE0&#x2F;0&#x2F;1</th>
+<th>出口 GE</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ISP1</td>
+<td>0&#x2F;0&#x2F;0，111.9.59.1&#x2F;30</td>
+<td>111.9.59.2&#x2F;30</td>
+<td>183.221.100.254&#x2F;24</td>
+<td>0&#x2F;0&#x2F;0，183.221.100.10&#x2F;24</td>
+</tr>
+<tr>
+<td>ISP2</td>
+<td>0&#x2F;0&#x2F;1，223.86.6.1&#x2F;30</td>
+<td>223.86.6.2&#x2F;30</td>
+<td>221.200.103.254&#x2F;24</td>
+<td>0&#x2F;0&#x2F;1，221.200.103.130&#x2F;24</td>
+</tr>
+</tbody></table>
+<p>两段 &#x2F;30 的主机号按本次工程分配。下面按设备分段看，公网地址只用于隔离的模拟网络。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"># Core-SW</span><br><span class="line">ip route-static 0.0.0.0 0 10.10.0.2</span><br><span class="line"></span><br><span class="line"># Gateway-RT</span><br><span class="line">ip route-static 0.0.0.0 0 183.221.100.254</span><br><span class="line">ip route-static 0.0.0.0 0 221.200.103.254</span><br><span class="line">ip route-static 172.16.0.0 16 10.10.0.1</span><br><span class="line">ip route-static 172.31.0.0 24 10.10.0.1</span><br><span class="line">ip route-static 172.31.8.0 24 10.10.0.1</span><br><span class="line">ip route-static 10.0.1.0 24 10.10.0.1</span><br><span class="line"></span><br><span class="line"># ISP1</span><br><span class="line">ip route-static 0.0.0.0 0 111.9.59.1</span><br><span class="line"># ISP2</span><br><span class="line">ip route-static 0.0.0.0 0 223.86.6.1</span><br><span class="line"># Internet</span><br><span class="line">ip route-static 183.221.100.0 24 111.9.59.2</span><br><span class="line">ip route-static 221.200.103.0 24 223.86.6.2</span><br></pre></td></tr></table></figure>
+
+<p>出口两条缺省路由等价。一次 ping 可能一直走同一条路，不能按奇偶包判断是否均衡。验收时应分别抓两个出口的包，用不同源和目的建立多条流。再分两次断开一条直连链路，每次恢复后再测另一条。仅靠静态路由无法发现所有上游故障，例如 ISP 的外侧断了，本地接口还保持 Up。</p>
+<h3 id="出网和发布官网分别怎么配"><a href="#出网和发布官网分别怎么配" class="headerlink" title="出网和发布官网分别怎么配"></a>出网和发布官网分别怎么配</h3><p>有线、员工和访客上网需要源地址转换。ACL 2000 匹配允许做 Easy IP 的源地址，两个公网口都要调用它。监控未匹配这条 NAT 规则，隔离策略另用 ACL 做。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">acl number 2000</span><br><span class="line"> rule 5 permit source 172.16.0.0 0.0.1.255</span><br><span class="line"> rule 10 permit source 172.16.8.0 0.0.3.255</span><br><span class="line"> rule 15 permit source 172.16.12.0 0.0.1.255</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line"> nat outbound 2000</span><br><span class="line"> nat server protocol tcp global current-interface 443 inside 172.31.9.10 80</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line"> nat outbound 2000</span><br><span class="line"> nat server protocol tcp global current-interface 443 inside 172.31.9.10 80</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line"> ip address 172.31.9.1 24</span><br></pre></td></tr></table></figure>
+
+<p>外网第一次访问官网时，路由器要提前知道交给哪台服务器。<code>current-interface</code> 取当前接口地址。执行 <code>display nat server</code> 看 <code>Real IP</code>，这次分别为 <code>183.221.100.10</code> 和 <code>221.200.103.130</code>。地址是手工配的，保存后重启会沿用。另一次练习里两个口都写成了 <code>202.10.10.1</code>，模拟 Internet 没有到它的路由，包根本到不了出口。</p>
+<div class="note warning flat"><p><strong>公网 443 转到内网 80，能证明 HTTPS 成功吗？不能。</strong> 这台 Server 运行 HttpServer，监听 80，转发过程中没有设备做 TLS 终结。用 HTTP 客户端演示需要显式写 <code>http://183.221.100.10:443/index.html</code>，只在模拟网里测试。要验收 HTTPS，得换成能处理 TLS 的服务并验证证书、握手和页面响应。</p>
+</div>
+
+<p>在 Internet 路由器做一次 TCP 探测。第二次把实例名改为 web2，目的改成 <code>221.200.103.130</code>。等几秒再查结果。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">nqa test-instance lab web1</span><br><span class="line"> test-type tcp</span><br><span class="line"> destination-address ipv4 183.221.100.10</span><br><span class="line"> destination-port 443</span><br><span class="line"> probe-count 1</span><br><span class="line"> start now</span><br><span class="line">return</span><br><span class="line">display nqa results test-instance lab web1</span><br></pre></td></tr></table></figure>
+
+<p>两次记录都是 <code>Completion:success</code>，各发送一次、收到一次，耗时分别为 50 ms 和 40 ms。第一条入口还取到了测试页正文。这里只能确认第二条入口的 TCP 连接成功。</p>
+<h2 id="AP-有信号之前，先拿到管理地址"><a href="#AP-有信号之前，先拿到管理地址" class="headerlink" title="AP 有信号之前，先拿到管理地址"></a>AP 有信号之前，先拿到管理地址</h2><h3 id="一个-AP-口为什么要同时放三个-VLAN"><a href="#一个-AP-口为什么要同时放三个-VLAN" class="headerlink" title="一个 AP 口为什么要同时放三个 VLAN"></a>一个 AP 口为什么要同时放三个 VLAN</h3><p>AP 管理报文从 AP 发出时不带标签，接入交换机靠 PVID 把它归到 3050。员工和访客业务采用本地转发，AP 把两类数据分别打上 600 和 700 的标签。实际接入端口在 Access-SW2。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">interface Ethernet 0/0/1</span><br><span class="line"> port link-type trunk</span><br><span class="line"> port trunk pvid vlan 3050</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 600 700 3050</span><br></pre></td></tr></table></figure>
+
+<p>SW2 的上联还要放行管理 VLAN 4000。AC 旁挂，用户流量由 AP 直接交给交换机，所以核心到 AC 的 ET3 只需要 3050 和 4000。AP 和 AC 的管理报文在同一个二层 VLAN 里传递。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"># AC</span><br><span class="line">dhcp enable</span><br><span class="line">interface Vlanif 3050</span><br><span class="line"> ip address 10.0.0.1 24</span><br><span class="line"> dhcp select interface</span><br><span class="line">quit</span><br><span class="line">capwap source interface Vlanif 3050</span><br><span class="line"></span><br><span class="line"># Core-SW，员工网段示例</span><br><span class="line">dhcp enable</span><br><span class="line">interface Vlanif 600</span><br><span class="line"> ip address 172.16.8.1 22</span><br><span class="line"> dhcp select interface</span><br></pre></td></tr></table></figure>
+
+<p>在 AC 的 WLAN 视图下，分别创建同名的 SSID、加密和 VAP 模板。员工模板用 huawei，业务 VLAN 600。访客模板用 fangke，业务 VLAN 700。两者都用 WPA2-PSK 和 AES，分别设置独立口令。在 office 组的 radio 0、radio 1 上都绑定这两个 VAP，最后用自己 AP 的 MAC 注册并加入 office。</p>
+<h3 id="AC-已经学到-MAC，为什么还显示-idle"><a href="#AC-已经学到-MAC，为什么还显示-idle" class="headerlink" title="AC 已经学到 MAC，为什么还显示 idle"></a>AC 已经学到 MAC，为什么还显示 idle</h3><p>我重新手配时遇到过两种现象。第一次 <code>display dhcp client</code> 显示 AP 从 <code>192.168.56.100</code> 拿到 <code>192.168.56.101</code>，落在 VirtualBox 的网段。另一次 AP 一直停在 <code>Waiting offer</code>。两种情况下，先查地址的来源，再看 AC 注册。</p>
+<table>
+<thead>
+<tr>
+<th>在哪里看</th>
+<th>命令</th>
+<th>判断依据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AP</td>
+<td><code>display dhcp client</code></td>
+<td>地址是否属于 10.0.0.0&#x2F;24，谁发的租约</td>
+</tr>
+<tr>
+<td>SW2</td>
+<td><code>display vlan 3050</code></td>
+<td>AP 口 UT，上联 TG，接口为 Up</td>
+</tr>
+<tr>
+<td>SW2、核心、AC</td>
+<td><code>display mac-address vlan 3050</code></td>
+<td>沿上联追同一个 AP MAC</td>
+</tr>
+<tr>
+<td>AC</td>
+<td><code>display current-configuration interface Vlanif 3050</code></td>
+<td>检查地址和 DHCP 选择方式</td>
+</tr>
+<tr>
+<td>AC</td>
+<td><code>display ip pool</code></td>
+<td>地址池有没有可用地址</td>
+</tr>
+<tr>
+<td>AC</td>
+<td><code>display ap all</code>、<code>display vap all</code></td>
+<td>AP 是否为 nor，信号是否 ON</td>
+</tr>
+<tr>
+<td>AC</td>
+<td><code>display station all</code></td>
+<td>终端关联的 SSID、VLAN 和地址</td>
+</tr>
+</tbody></table>
+<p>在那次<strong>单独手配的版本</strong>里，核心接 SW2 用 ET2，接 AC 用 ET4。我在 SW2 的 E0&#x2F;0&#x2F;1、核心 ET2、AC ET4 都查到了同一条动态 MAC。它证明 AP 的帧到达了 AC，但地址池统计还是 <code>Total: 0</code>。当时 <code>10.0.0.1</code> 被我配在核心，AC 配了 <code>10.0.0.2</code>，两边的 VLANIF 3050 都没提供 DHCP。只改 Trunk 解决不了这个问题。</p>
+<p>按本文方案，核心保留二层 VLAN 3050，把网关和 DHCP 集中到 AC。若从上面的手配版本迁移，先释放核心占用的 .1，再让 AC 使用 .1，避免两个接口同时占用一个地址。</p>
+<h3 id="能搜到-WiFi，为什么点连接没反应"><a href="#能搜到-WiFi，为什么点连接没反应" class="headerlink" title="能搜到 WiFi，为什么点连接没反应"></a>能搜到 WiFi，为什么点连接没反应</h3><p>在另一轮已上线的测试中，AC 显示两个射频都在广播，STA 列表却把 WPA&#x2F;WPA2 混合模式显示为 <code>NULL</code>。改成 WPA2-PSK AES 后，终端能识别加密方式。点更新，选 huawei，连接后保持 DHCP。后来 AC 查到了这样一条员工记录。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">SSID     Band   VLAN   IP address</span><br><span class="line">huawei   2.4G   600    172.16.11.254</span><br></pre></td></tr></table></figure>
+
+<p>看到这行，才知道员工已经关联并获得地址。访客还要单独检查是否进入 VLAN 700，不能拿员工的记录替代。</p>
+<h2 id="哪些包应该被挡住"><a href="#哪些包应该被挡住" class="headerlink" title="哪些包应该被挡住"></a>哪些包应该被挡住</h2><h3 id="同一台员工终端，两个地址差一个零"><a href="#同一台员工终端，两个地址差一个零" class="headerlink" title="同一台员工终端，两个地址差一个零"></a>同一台员工终端，两个地址差一个零</h3><p><code>172.31.8.1</code> 是核心的 OA 网关，<code>172.31.8.10</code> 才是 OA 服务器。无线员工测试时，窗口里实际输入的是 <code>ping 172.31.8.10</code>，连续 5 个包全部超时。核心用 <code>172.31.8.1</code> 作源地址反向 ping 员工，3 个包全部收到回复。</p>
+<p>无线用户能上网，但 OA 和打印机只给有线办公区使用。核心 ET5 的入方向绑定 ACL 3002，下面是其中两条规则。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">rule 10 deny ip destination 172.16.0.10 0</span><br><span class="line">rule 15 deny ip destination 172.31.8.10 0</span><br></pre></td></tr></table></figure>
+
+<p>这里匹配的是单个目的地址，第二行没有匹配网关 .1。做验收时，同时拿有线 PC 访问 .10，才可以排除服务器自身没有启动的情况。</p>
+<table>
+<thead>
+<tr>
+<th>核心入接口</th>
+<th>ACL</th>
+<th>主要作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ET4</td>
+<td>3001</td>
+<td>限制有线区访问监控和管理地址</td>
+</tr>
+<tr>
+<td>ET5</td>
+<td>3002</td>
+<td>限制无线区访问监控、打印机、OA 和管理地址</td>
+</tr>
+<tr>
+<td>ET1、ET2、ET3</td>
+<td>3003</td>
+<td>限制从其他方向进入的流量，保留监控网内互通</td>
+</tr>
+<tr>
+<td>ET6</td>
+<td>3004</td>
+<td>允许监控向同网段 NVR 发包和申请地址，限制跨网访问，放行指定管理回包</td>
+</tr>
+</tbody></table>
+<p>摄像头与 NVR 同属 VLAN 1000，分接 SW3 和 SJZX-SW，走的是经核心的二层路径。若先把监控源地址一概拒绝，录像机也会收不到数据。这里用 IP 连通性模拟录像业务，不能据此确认录像写盘。打印机与有线 PC 同网段，同交换机内的流量绕过核心。将来接入其他有线设备，想限制到某一台 PC，还需要在接入侧或打印服务上做控制。</p>
+<h2 id="堡垒机为什么只剩一台不通"><a href="#堡垒机为什么只剩一台不通" class="headerlink" title="堡垒机为什么只剩一台不通"></a>堡垒机为什么只剩一台不通</h2><h3 id="先看电脑往哪里发"><a href="#先看电脑往哪里发" class="headerlink" title="先看电脑往哪里发"></a>先看电脑往哪里发</h3><p>Cloud 接 SJZX-SW 的 E0&#x2F;0&#x2F;2，这个口属于 VLAN 31。电脑通过核心做三层转发，才能到管理 VLAN 4000。把 Cloud 直接接进 4000 会绕开原本要验证的跨网段路径。</p>
+<p>我在 Windows 上先执行下面两条命令。</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">Find-NetRoute</span> <span class="literal">-RemoteIPAddress</span> <span class="number">10.0</span>.<span class="number">1.4</span></span><br><span class="line"><span class="built_in">Get-NetAdapter</span></span><br></pre></td></tr></table></figure>
+
+<p>第一次查到的出接口是 WLAN。处理时把 Cloud 绑定到 Microsoft KM-TEST 环回适配器，保留 VirtualBox 网卡原地址。下面的命令适用于一张专用且尚未配置的实验网卡，在管理员 PowerShell 中执行一次。名称按自己的电脑填写，不给环回网卡设默认网关。</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">$idx</span> = (<span class="built_in">Get-NetAdapter</span> <span class="literal">-Name</span> <span class="string">&#x27;环回网卡&#x27;</span>).ifIndex</span><br><span class="line"><span class="built_in">New-NetIPAddress</span> <span class="literal">-InterfaceIndex</span> <span class="variable">$idx</span> <span class="literal">-IPAddress</span> <span class="number">172.31</span>.<span class="number">0.10</span> <span class="literal">-PrefixLength</span> <span class="number">24</span></span><br><span class="line"><span class="built_in">New-NetRoute</span> <span class="literal">-InterfaceIndex</span> <span class="variable">$idx</span> <span class="literal">-DestinationPrefix</span> <span class="string">&#x27;10.0.1.0/24&#x27;</span> <span class="literal">-NextHop</span> <span class="number">172.31</span>.<span class="number">0.1</span></span><br><span class="line"><span class="built_in">New-NetRoute</span> <span class="literal">-InterfaceIndex</span> <span class="variable">$idx</span> <span class="literal">-DestinationPrefix</span> <span class="string">&#x27;10.10.0.2/32&#x27;</span> <span class="literal">-NextHop</span> <span class="number">172.31</span>.<span class="number">0.1</span></span><br></pre></td></tr></table></figure>
+
+<p>核心用 VLANIF 31 和 VLANIF 4000 连接两侧，接入交换机和 AC 的缺省下一跳是 <code>10.0.1.1</code>。出口路由器也需要到 <code>172.31.0.0/24</code> 的回程。交换机与出口启用 STelnet、配置本地 SSH 用户和密钥，VTY 采用 AAA 并允许 SSH，AC 使用 HTTPS 管理页面。账号口令自行设置。</p>
+<h3 id="请求从-ET2-进，回复从-ET6-进"><a href="#请求从-ET2-进，回复从-ET6-进" class="headerlink" title="请求从 ET2 进，回复从 ET6 进"></a>请求从 ET2 进，回复从 ET6 进</h3><p>从堡垒机访问 <code>10.0.1.4</code> 时，请求从 SJZX-SW 进入核心 ET2，再从 ET6 发往 Access-SW3。回包方向恰好相反。Access-SW3 发回的包源地址为 <code>10.0.1.4</code>，目的地址为 <code>172.31.0.10</code>。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"># 在核心查看</span><br><span class="line">display current-configuration interface Eth-Trunk 6</span><br><span class="line">display acl 3004</span><br></pre></td></tr></table></figure>
+
+<p>当时 ET6 有 <code>traffic-filter inbound acl 3004</code>。规则 10 里的 <code>0.0.255.255</code> 是通配符，覆盖整个 <code>172.31.0.0/16</code>，堡垒机就在里面。规则 15 又挡住了发给核心管理地址的回包。下面按本实验的规则顺序列出关键四行。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">rule 4 permit ip source 10.0.1.4 0 destination 172.31.0.10 0</span><br><span class="line">rule 10 deny ip destination 172.31.0.0 0.0.255.255</span><br><span class="line">rule 11 permit ip source 10.0.1.4 0 destination 10.0.1.1 0</span><br><span class="line">rule 15 deny ip destination 10.0.0.0 0.255.255.255</span><br></pre></td></tr></table></figure>
+
+<p>规则 4 和 11 分别放行到堡垒机和核心管理地址的报文。它们按地址匹配，不跟踪会话状态。模拟交换机提示 ACL 正被引用时，先准备好新规则和回退配置，再在隔离环境中解除引用、调整、重新绑定并核对。不要把整条监控隔离策略删掉。</p>
+<h2 id="验收时留下哪些证据"><a href="#验收时留下哪些证据" class="headerlink" title="验收时留下哪些证据"></a>验收时留下哪些证据</h2><table>
+<thead>
+<tr>
+<th>测试</th>
+<th>这次实际看到的结果</th>
+<th>还需要单独验证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>有线和无线出网</td>
+<td>核心以 172.16.0.1 为源 ping 8.8.8.8，两发两收。员工和访客网关作源也收到过回复</td>
+<td>用真实 PC、两台 STA 分别测试两条线路和单线故障</td>
+</tr>
+<tr>
+<td>无线接入</td>
+<td>AP 正常上线，员工进入 VLAN 600</td>
+<td>访客关联、获取地址并访问外网</td>
+</tr>
+<tr>
+<td>公网访问官网</td>
+<td>两个入口 TCP 443 均成功，第一个入口读到 HTTP 页面</td>
+<td>两个入口的 TLS 握手和网页内容</td>
+</tr>
+<tr>
+<td>OA、打印机</td>
+<td>无线员工访问 OA 超时，核心能 ping 通 OA</td>
+<td>有线 PC 正向、访客反向和实际打印</td>
+</tr>
+<tr>
+<td>监控</td>
+<td>核心学到监控终端地址</td>
+<td>监控到 NVR 正向测试，其他区域到 NVR 反向测试</td>
+</tr>
+<tr>
+<td>堡垒机</td>
+<td>本机能 ping 通 10.0.1.1～6 和 10.10.0.2，六个 SSH 端口返回协议标识，AC 的 TCP 443 可连</td>
+<td>SSH 账号登录和 AC 页面登录</td>
+</tr>
+</tbody></table>
+<p>如果只留一组排障截图，我会选 <code>Find-NetRoute</code> 的出接口、核心 ET6 的入方向 ACL 和修复后的 <code>ping 10.0.1.4</code>。第一张确认请求走哪张网卡，第二张解释回包为何被丢弃，第三张验证放行规则生效。</p>
+<h2 id="逐台配置对照"><a href="#逐台配置对照" class="headerlink" title="逐台配置对照"></a>逐台配置对照</h2><p>以下从同一套实验配置中摘出与转发有关的片段，保留接口、地址、路由和过滤规则。口令、密钥和设备标识已移除。方括号中的内容需要自行替换。配置片段用于对照，批量粘贴前要核对端口、视图和设备提示。</p>
+<details class="folding-tag" cyan><summary> Internet </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">sysname Internet</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/0</span><br><span class="line"> ip address 111.9.59.1 255.255.255.252</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> ip address 223.86.6.1 255.255.255.252</span><br><span class="line">#</span><br><span class="line">interface LoopBack0</span><br><span class="line"> ip address 8.8.8.8 255.255.255.255</span><br><span class="line">#</span><br><span class="line">ip route-static 183.221.100.0 255.255.255.0 111.9.59.2</span><br><span class="line">ip route-static 221.200.103.0 255.255.255.0 223.86.6.2</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> ISP1 </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">sysname ISP1</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/0</span><br><span class="line"> ip address 111.9.59.2 255.255.255.252</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> ip address 183.221.100.254 255.255.255.0</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 111.9.59.1</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> ISP2 </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">sysname ISP2</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/0</span><br><span class="line"> ip address 223.86.6.2 255.255.255.252</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> ip address 221.200.103.254 255.255.255.0</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 223.86.6.1</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> Gateway-RT </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br></pre></td><td class="code"><pre><span class="line">sysname Gateway-RT</span><br><span class="line">#</span><br><span class="line">acl number 2000</span><br><span class="line"> rule 5 permit source 172.16.0.0 0.0.1.255</span><br><span class="line"> rule 10 permit source 172.16.8.0 0.0.3.255</span><br><span class="line"> rule 15 permit source 172.16.12.0 0.0.1.255</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk1</span><br><span class="line"> undo portswitch</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk1.3000</span><br><span class="line"> dot1q termination vid 3000</span><br><span class="line"> ip address 10.10.0.2 255.255.255.252</span><br><span class="line"> arp broadcast enable</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/0</span><br><span class="line"> ip address 183.221.100.10 255.255.255.0</span><br><span class="line"> nat server protocol tcp global current-interface 443 inside 172.31.9.10 80</span><br><span class="line"> nat outbound 2000</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> ip address 221.200.103.130 255.255.255.0</span><br><span class="line"> nat server protocol tcp global current-interface 443 inside 172.31.9.10 80</span><br><span class="line"> nat outbound 2000</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> ip address 172.31.9.1 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet1/0/0</span><br><span class="line"> eth-trunk 1</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet2/0/0</span><br><span class="line"> eth-trunk 1</span><br><span class="line">#</span><br><span class="line">stelnet server enable</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 183.221.100.254</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 221.200.103.254</span><br><span class="line">ip route-static 10.0.1.0 255.255.255.0 10.10.0.1</span><br><span class="line">ip route-static 172.16.0.0 255.255.0.0 10.10.0.1</span><br><span class="line">ip route-static 172.31.0.0 255.255.255.0 10.10.0.1</span><br><span class="line">ip route-static 172.31.8.0 255.255.255.0 10.10.0.1</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> Core-SW </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br></pre></td><td class="code"><pre><span class="line">sysname Core-SW</span><br><span class="line">#</span><br><span class="line">vlan batch 8 31 500 600 700 1000 3000 3050 4000</span><br><span class="line">#</span><br><span class="line">dhcp enable</span><br><span class="line">#</span><br><span class="line">acl number 3001</span><br><span class="line"> rule 1 permit ip source 10.0.1.0 0.0.0.255</span><br><span class="line"> rule 5 deny ip destination 172.16.128.0 0.0.7.255</span><br><span class="line"> rule 10 deny ip destination 10.0.1.0 0.0.0.255</span><br><span class="line"> rule 15 deny ip destination 10.10.0.2 0</span><br><span class="line"> rule 100 permit ip</span><br><span class="line">acl number 3002</span><br><span class="line"> rule 1 permit ip source 10.0.1.0 0.0.0.255</span><br><span class="line"> rule 5 deny ip destination 172.16.128.0 0.0.7.255</span><br><span class="line"> rule 10 deny ip destination 172.16.0.10 0</span><br><span class="line"> rule 15 deny ip destination 172.31.8.10 0</span><br><span class="line"> rule 20 deny ip destination 10.0.1.0 0.0.0.255</span><br><span class="line"> rule 25 deny ip destination 10.10.0.2 0</span><br><span class="line"> rule 100 permit ip</span><br><span class="line">acl number 3003</span><br><span class="line"> rule 1 permit ip source 172.16.128.0 0.0.7.255 destination 172.16.128.0 0.0.7.255</span><br><span class="line"> rule 5 deny ip destination 172.16.128.0 0.0.7.255</span><br><span class="line"> rule 10 deny ip destination 172.16.0.10 0</span><br><span class="line"> rule 15 deny ip destination 172.31.8.10 0</span><br><span class="line"> rule 100 permit ip</span><br><span class="line">acl number 3004</span><br><span class="line"> rule 1 permit ip source 172.16.128.0 0.0.7.255 destination 172.16.128.0 0.0.7.255</span><br><span class="line"> rule 2 permit udp destination-port eq bootps</span><br><span class="line"> rule 3 deny ip source 172.16.128.0 0.0.7.255</span><br><span class="line"> rule 4 permit ip source 10.0.1.4 0 destination 172.31.0.10 0</span><br><span class="line"> rule 5 deny ip destination 172.16.0.0 0.0.255.255</span><br><span class="line"> rule 10 deny ip destination 172.31.0.0 0.0.255.255</span><br><span class="line"> rule 11 permit ip source 10.0.1.4 0 destination 10.0.1.1 0</span><br><span class="line"> rule 15 deny ip destination 10.0.0.0 0.255.255.255</span><br><span class="line"> rule 100 permit ip</span><br><span class="line">#</span><br><span class="line">interface Vlanif8</span><br><span class="line"> ip address 172.31.8.1 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Vlanif31</span><br><span class="line"> ip address 172.31.0.1 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Vlanif500</span><br><span class="line"> ip address 172.16.0.1 255.255.254.0</span><br><span class="line"> dhcp select interface</span><br><span class="line"> dhcp server excluded-ip-address 172.16.0.10</span><br><span class="line">#</span><br><span class="line">interface Vlanif600</span><br><span class="line"> ip address 172.16.8.1 255.255.252.0</span><br><span class="line"> dhcp select interface</span><br><span class="line">#</span><br><span class="line">interface Vlanif700</span><br><span class="line"> ip address 172.16.12.1 255.255.254.0</span><br><span class="line"> dhcp select interface</span><br><span class="line">#</span><br><span class="line">interface Vlanif1000</span><br><span class="line"> ip address 172.16.128.1 255.255.248.0</span><br><span class="line"> dhcp select interface</span><br><span class="line"> dhcp server excluded-ip-address 172.16.128.10</span><br><span class="line">#</span><br><span class="line">interface Vlanif3000</span><br><span class="line"> ip address 10.10.0.1 255.255.255.252</span><br><span class="line">#</span><br><span class="line">interface Vlanif4000</span><br><span class="line"> ip address 10.0.1.1 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk1</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 3000</span><br><span class="line"> stp edged-port enable</span><br><span class="line"> traffic-filter inbound acl 3003</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk2</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 8 31 1000 4000</span><br><span class="line"> traffic-filter inbound acl 3003</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk3</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 3050 4000</span><br><span class="line"> traffic-filter inbound acl 3003</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk4</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 500 4000</span><br><span class="line"> traffic-filter inbound acl 3001</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk5</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 600 700 3050 4000</span><br><span class="line"> traffic-filter inbound acl 3002</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk6</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 1000 4000</span><br><span class="line"> traffic-filter inbound acl 3004</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> eth-trunk 1</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> eth-trunk 1</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/3</span><br><span class="line"> eth-trunk 2</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/4</span><br><span class="line"> eth-trunk 2</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/5</span><br><span class="line"> eth-trunk 3</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/6</span><br><span class="line"> eth-trunk 3</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/7</span><br><span class="line"> eth-trunk 4</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/8</span><br><span class="line"> eth-trunk 4</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/9</span><br><span class="line"> eth-trunk 5</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/10</span><br><span class="line"> eth-trunk 5</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/11</span><br><span class="line"> eth-trunk 6</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/12</span><br><span class="line"> eth-trunk 6</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 10.10.0.2</span><br><span class="line">#</span><br><span class="line">stelnet server enable</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> SJZX-SW </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br></pre></td><td class="code"><pre><span class="line">sysname SJZX-SW</span><br><span class="line">#</span><br><span class="line">vlan batch 8 31 1000 4000</span><br><span class="line">#</span><br><span class="line">interface Vlanif4000</span><br><span class="line"> ip address 10.0.1.5 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk2</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 8 31 1000 4000</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/1</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 1000</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/2</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 31</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/3</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 8</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> eth-trunk 2</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> eth-trunk 2</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 10.0.1.1</span><br><span class="line">#</span><br><span class="line">stelnet server enable</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> Access-SW1 </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line">sysname Access-SW1</span><br><span class="line">#</span><br><span class="line">vlan batch 500 4000</span><br><span class="line">#</span><br><span class="line">interface Vlanif4000</span><br><span class="line"> ip address 10.0.1.2 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk4</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 500 4000</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/1</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 500</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/2</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 500</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> eth-trunk 4</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> eth-trunk 4</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 10.0.1.1</span><br><span class="line">#</span><br><span class="line">stelnet server enable</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> Access-SW2 </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><span class="line">sysname Access-SW2</span><br><span class="line">#</span><br><span class="line">vlan batch 600 700 3050 4000</span><br><span class="line">#</span><br><span class="line">interface Vlanif4000</span><br><span class="line"> ip address 10.0.1.3 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk5</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 600 700 3050 4000</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/1</span><br><span class="line"> port link-type trunk</span><br><span class="line"> port trunk pvid vlan 3050</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 600 700 3050</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> eth-trunk 5</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> eth-trunk 5</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 10.0.1.1</span><br><span class="line">#</span><br><span class="line">stelnet server enable</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> Access-SW3 </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line">sysname Access-SW3</span><br><span class="line">#</span><br><span class="line">vlan batch 1000 4000</span><br><span class="line">#</span><br><span class="line">interface Vlanif4000</span><br><span class="line"> ip address 10.0.1.4 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk6</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 1000 4000</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface Ethernet0/0/1</span><br><span class="line"> port link-type access</span><br><span class="line"> port default vlan 1000</span><br><span class="line"> stp edged-port enable</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> eth-trunk 6</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> eth-trunk 6</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 10.0.1.1</span><br><span class="line">#</span><br><span class="line">stelnet server enable</span><br><span class="line">#</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+
+<details class="folding-tag" cyan><summary> WLAN-AC </summary>
+              <div class='content'>
+              <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br></pre></td><td class="code"><pre><span class="line">sysname WLAN-AC</span><br><span class="line">#</span><br><span class="line">vlan batch 3050 4000</span><br><span class="line">#</span><br><span class="line">dhcp enable</span><br><span class="line">#</span><br><span class="line">interface Vlanif3050</span><br><span class="line"> ip address 10.0.0.1 255.255.255.0</span><br><span class="line"> dhcp select interface</span><br><span class="line">#</span><br><span class="line">interface Vlanif4000</span><br><span class="line"> ip address 10.0.1.6 255.255.255.0</span><br><span class="line">#</span><br><span class="line">interface Eth-Trunk3</span><br><span class="line"> port link-type trunk</span><br><span class="line"> undo port trunk allow-pass vlan 1</span><br><span class="line"> port trunk allow-pass vlan 3050 4000</span><br><span class="line"> mode lacp-static</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/1</span><br><span class="line"> eth-trunk 3</span><br><span class="line">#</span><br><span class="line">interface GigabitEthernet0/0/2</span><br><span class="line"> eth-trunk 3</span><br><span class="line">#</span><br><span class="line">ip route-static 0.0.0.0 0.0.0.0 10.0.1.1</span><br><span class="line">#</span><br><span class="line">capwap source interface vlanif3050</span><br><span class="line">#</span><br><span class="line">wlan</span><br><span class="line"> security-profile name fangke</span><br><span class="line">  security wpa2 psk pass-phrase [替换为该网络的口令] aes</span><br><span class="line"> security-profile name huawei</span><br><span class="line">  security wpa2 psk pass-phrase [替换为该网络的口令] aes</span><br><span class="line"> ssid-profile name fangke</span><br><span class="line">  ssid fangke</span><br><span class="line"> ssid-profile name huawei</span><br><span class="line">  ssid huawei</span><br><span class="line"> vap-profile name fangke</span><br><span class="line">  service-vlan vlan-id 700</span><br><span class="line">  ssid-profile fangke</span><br><span class="line">  security-profile fangke</span><br><span class="line"> vap-profile name huawei</span><br><span class="line">  service-vlan vlan-id 600</span><br><span class="line">  ssid-profile huawei</span><br><span class="line">  security-profile huawei</span><br><span class="line"> regulatory-domain-profile name cn</span><br><span class="line"> ap-group name office</span><br><span class="line">  regulatory-domain-profile cn</span><br><span class="line">  radio 0</span><br><span class="line">   vap-profile huawei wlan 1</span><br><span class="line">   vap-profile fangke wlan 2</span><br><span class="line">  radio 1</span><br><span class="line">   vap-profile huawei wlan 1</span><br><span class="line">   vap-profile fangke wlan 2</span><br><span class="line"> ap-id 0 ap-mac [本机AP的MAC]</span><br><span class="line">  ap-group office</span><br></pre></td></tr></table></figure>
+              </div>
+            </details>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-18-ensp-sme"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/18/2026-12-18-ensp-sme/">https://www.ghib6.com/2026/12/18/2026-12-18-ensp-sme/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/VLAN/">VLAN</a><a class="post-meta__tags" href="/tags/ACL/">ACL</a><a class="post-meta__tags" href="/tags/eNSP/">eNSP</a><a class="post-meta__tags" href="/tags/WLAN/">WLAN</a><a class="post-meta__tags" href="/tags/NAT/">NAT</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">数通第二阶段01：动态路由基础</div></div><div class="info-2"><div class="info-item-1">这是数通第二阶段第 2 课。先看一张有两条路径的网络。 从 R1 到 R3，上下两条路都要经过一台中间路由器。上面经过 R2，下面经过 R4。平时流量走下面，拔掉 R1 到 R4 的网线，过了一会儿，流量又能从上面过去。 谁发现链路断了？谁算出新路线？下一份报文到达 R1 时，它还要再算一遍吗？ 这三个问题，分别要看路由协议、路由表和转发表。先跟着一份报文走，再回头看路由器怎样把路选出来。   IP路由基础IP报文转发流程 图 1 PC1 发往 PC2 的报文沿红色路径逐跳转发  PC1 的地址是 192.168.1.1&#x2F;24，PC2 是 192.168.2.1&#x2F;24。PC1 用自己的掩码判断出目标不在本地网段，于是把以太网帧交给默认网关。此时帧的目的 MAC 是网关的 MAC，IP 报文的目的地址仍是 192.168.2.1。 第一台路由器从 GE0&#x2F;0&#x2F;0 收到帧，去掉二层封装，用目的 IP 查询转发表。图 1 中选中的出接口是 GE0&#x2F;0&#x2F;1。路由器将 TTL 减一，更新 IPv4 首部校验和，取得下一跳的 MAC...</div></div></div></a><a class="pagination-related" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通23：NAT地址转换</div></div><div class="info-2"><div class="info-item-1">公司新搭了一台 Web 服务器。坐在工位上，打开 192.168.1.10 就能看到首页。换成手机流量，页面一直转圈。奇怪的是，办公室里的电脑访问外面的网站一直很正常。 这两次访问，第一份报文从哪边来？员工先发请求，出口能记下这条连接。客户第一次来访时，出口收到的是一份发往公网地址的请求。要把它交给内网的 Web 服务器，出口还得提前知道该交给谁。   NAT技术概述为什么不同地方都能用同一个地址家里的电脑和咖啡店的收银机都可以叫 192.168.1.10。它们各自在自己的局域网中通信，地址相同也不冲突。可要让互联网上的服务器把响应送回来，仅凭这个地址就分不清该送到哪家了。 IPv4 公有地址由相关机构统一管理和分配。私有地址可以在不同组织内部重复使用，公网通常不承载这些私网前缀的路由。常用的三个私网地址块如下。 表 1 IPv4 私有地址范围     地址块 起始地址 结束地址    10.0.0.0&#x2F;8 10.0.0.0 10.255.255.255   172.16.0.0&#x2F;12 172.16.0.0 172.31.255.255   192.168.0...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/11/27/2026-11-27-datacom-08-inter-vlan/" title="数通08：VLAN间通信"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-27-datacom-08-inter-vlan-vlanif.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-27</div><div class="info-item-2">数通08：VLAN间通信</div></div><div class="info-2"><div class="info-item-1">VLAN把二层广播范围分开了，但业务还需要互通：市场部要访问技术部，学生要访问官网，监控却只能在自己的网络内通信。这次先把网关放到正确位置，再分别验证“应该通”和“应该隔离”的流量。 以下保留三种基础实现和两个综合案例，设备配置分别放进标签页。每组从独立、无残留配置的实验设备开始，不把几组网关叠在同一网络里。 说明：图片是按接线制作的eNSP风格示意，命令和结果为待执行的实验步骤与预期，没有冒充真机实测。命令采用常见华为VRP写法，路由器使用三层GE口，交换机支持相应VLAN&#x2F;VLANIF功能。接口号按图核对，设备功能与命令支持先用帮助确认。终端需允许ICMP；服务器还要启动HTTP服务。     技术背景同VLAN、同子网的主机，通常直接ARP获取对方MAC，再通过二层交换交付。跨VLAN通信则需要网关进行三层转发：主机先按掩码判断目标不在本地，把帧交给网关，而IP目的地址仍是最终主机。 **允许Trunk通过两个VLAN，只是让两种二层业务都能经过，不会自动把它们路由到一起。**需要在相应三层接口配置网关，并保证接口、直连路由与策略都有效。 实现方式表 1 三种实现...</div></div></div></a><a class="pagination-related" href="/2026/11/29/2026-11-29-network-lab-homework/" title="实验7综合实验作业解析"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-29-network-lab-homework-topology.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="info-item-2">实验7综合实验作业解析</div></div><div class="info-2"><div class="info-item-1">这个页面用来持续整理网络实验作业。以后有新的作业，会在本页按题目追加，原来的解析和链接保留，方便放在一起查。 先做下面这道全网互通题：三台路由器连成一条线，每台路由器下面接一台交换机，再接两台PC。线不多，但要同时满足“六个不同网段”“网关在路由器上”和“设备也能互相ping”，单靠给接口配IP还不够。   三路由器与六终端互通实验要求与拓扑 图 1 三路由器与六终端互通拓扑  图中有三个接入区域：AR1负责PC1、PC2，AR2负责PC3、PC4，AR3负责PC5、PC6。AR1与AR3没有直接连线，跨两端的报文必须经过AR2。 题目要求做到三件事：  六台PC分别处在不同网段，默认网关配置在对应路由器上。 每台交换机与上方路由器互联，两个PC都能通过这条上联访问自己的网关。 任意一台PC、路由器或交换机，都能ping通其他设备和PC的已配置IP地址。  这里把交换机也算进验收对象。 交换机只完成二层转发时，没有可供ping的管理IP；因此还要补一个管理地址，并让它知道怎样返回远端网段。 说明：原图给出了接线和六个网段，没有给掩码、PC主机地址、网关、VLAN及路由器互联地址。...</div></div></div></a><a class="pagination-related" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-20-office.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-14</div><div class="info-item-2">数通20：无线网络配置</div></div><div class="info-2"><div class="info-item-1">给办公室装好 AP，控制器上显示在线，手机也搜到了 Wi-Fi，输入密码后却一直停在“正在获取 IP 地址”。这时先别急着重配 AP。沿着手机发出的第一份 DHCP 请求找一遍，往往能看出是哪段链路少放了一个 VLAN。 下面做两套独立实验。办公网把用户报文送到无线控制器 AC 再转发，校园网让 AP 直接把报文交给交换机。两套网络里的 AC 都是旁挂的，交换机要放行的 VLAN 却不同。   WLAN工作流程预览把 无线局域网概述 里的设备接起来后，可以分三次验收。 表 1 从AP上电到终端可用     阶段 谁在做什么 通过的依据    建立 CAPWAP AP 取得管理地址，发现 AC 并申请加入 AC 上对应 AP 的 State 为 nor   下发无线业务 AC 下发射频和虚拟接入点（VAP）参数 指定 AP、射频和 SSID 对应的 Status 为 ON   终端接入与转发 无线终端 STA 关联、认证、取得业务地址并访问目标 终端记录、地址、网关和实际业务测试均符合规划   前两行通过，仍要查第三行。比如 AP 从 VLAN 100 拿到了管理地址，手机却要从 ...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-21-wlan-roaming/" title="数通21：无线漫游与认证"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通21：无线漫游与认证</div></div><div class="info-2"><div class="info-item-1">手机连着办公室的 Wi-Fi，从工位走到会议室，视频通话一直没断。查看控制器，手机已经从 AP1 切到了 AP2。奇怪的是，旁边刚连上 AP2 的同事拿到了 192.168.2 网段的地址，你的手机却还在用 192.168.1 网段的地址。 两台手机连着同一个 AP，为什么网关还能不同？先看它们第一次从哪里接入，再沿着一份发往网关的报文找答案。   无线漫游基本概述终端换了接入点，哪些信息要保留无线终端（STA）在不同 AP 的覆盖范围之间移动，切换关联的接入点，同时尽量保持现有业务连续，这个过程叫无线漫游。网络需要缩短重新认证的时间，延续已有的授权，并在跨网段移动时维持原来的 IP 地址和可用的转发路径。 例如 AP1 在信道 1、AP2 在信道 6，两台都发布 Huawei。手机走进两边都能收到信号的区域，就有机会在旧链路断开前选到新 AP。这里需要重叠的是无线覆盖范围。两个 AP 可以工作在互不重叠的信道上。 实际切换时机还取决于终端的选网策略。有的手机会一直连着较远的 AP。走到 AP2 旁边就开始记录“漫游后”的结果，很容易把一次根本没切换的测试当成成功。 部署前核对哪...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通22：无线高级特性</div></div><div class="info-2"><div class="info-item-1">上午九点，报告厅陆续坐满。前几排的同学已经能上网，后面进来的人也能连上 Hall，却一直停在“正在获取 IP 地址”。管理员查了两眼，发现 VLAN 100 的租约发完了，旁边 VLAN 101 还有一大半空着。 有人提议再装一台 AP。新 AP 接上线，拿到了管理地址，控制器上却找不到它。 两次都能看到 DHCP 的影子，排查方向却不同。第一次要看手机被分到了哪个业务 VLAN，第二次要看 DHCP 回给 AP 的报文里有没有告诉它去哪里找 AC。等两件事都处理好，还有一个问题要在开会前想清楚。主 AC 如果突然下线，谁来接管这些 AP 和已经入网的用户？   VLAN Pool同一个无线名称怎样用上多个网段一个 VAP 固定使用 VLAN 100 时，再加 AP 也不会给这个网段多出一个可用地址。扩大子网能增加地址数量，同时也扩大了广播域。报告厅这种人流集中的场所，可以让一个 SSID 对应多个较小的业务 VLAN。 VLAN Pool 把一组 VLAN 放进池里。用户上线时，设备先按算法给用户选 VLAN，随后 DHCP 服务器从对应的地址池分配 IP。假设第一台手机进入 ...</div></div></div></a><a class="pagination-related" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-16</div><div class="info-item-2">数通23：NAT地址转换</div></div><div class="info-2"><div class="info-item-1">公司新搭了一台 Web 服务器。坐在工位上，打开 192.168.1.10 就能看到首页。换成手机流量，页面一直转圈。奇怪的是，办公室里的电脑访问外面的网站一直很正常。 这两次访问，第一份报文从哪边来？员工先发请求，出口能记下这条连接。客户第一次来访时，出口收到的是一份发往公网地址的请求。要把它交给内网的 Web 服务器，出口还得提前知道该交给谁。   NAT技术概述为什么不同地方都能用同一个地址家里的电脑和咖啡店的收银机都可以叫 192.168.1.10。它们各自在自己的局域网中通信，地址相同也不冲突。可要让互联网上的服务器把响应送回来，仅凭这个地址就分不清该送到哪家了。 IPv4 公有地址由相关机构统一管理和分配。私有地址可以在不同组织内部重复使用，公网通常不承载这些私网前缀的路由。常用的三个私网地址块如下。 表 1 IPv4 私有地址范围     地址块 起始地址 结束地址    10.0.0.0&#x2F;8 10.0.0.0 10.255.255.255   172.16.0.0&#x2F;12 172.16.0.0 172.31.255.255   192.168.0...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">48</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">10</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%AA%E5%89%A9%E4%B8%80%E5%8F%B0%E4%B8%8D%E9%80%9A"><span class="toc-number">1.</span> <span class="toc-text">五台交换机，为什么只剩一台不通</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%88%E7%9C%8B%E6%8B%93%E6%89%91"><span class="toc-number">2.</span> <span class="toc-text">先看拓扑</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%AD%E7%BB%84%E5%8F%8C%E7%BA%BF%E6%8E%A5%E5%88%B0%E5%93%AA%E9%87%8C"><span class="toc-number">2.1.</span> <span class="toc-text">六组双线接到哪里</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9C%B0%E5%9D%80%E5%92%8C%E7%BD%91%E5%85%B3"><span class="toc-number">2.2.</span> <span class="toc-text">地址和网关</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%B7%9F%E7%9D%80%E6%9C%89%E7%BA%BF-PC-%E8%B5%B0%E5%88%B0%E5%85%AC%E7%BD%91"><span class="toc-number">3.</span> <span class="toc-text">跟着有线 PC 走到公网</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%88%E6%8A%8A%E4%B8%A4%E6%9D%A1%E7%BA%BF%E5%8F%98%E6%88%90%E4%B8%80%E4%B8%AA%E9%80%BB%E8%BE%91%E5%8F%A3"><span class="toc-number">3.1.</span> <span class="toc-text">先把两条线变成一个逻辑口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#VLAN-500-%E5%88%B0%E5%BA%95%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%89%A5%E6%8E%89"><span class="toc-number">3.2.</span> <span class="toc-text">VLAN 500 到底什么时候剥掉</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E6%9D%A1%E7%BC%BA%E7%9C%81%E8%B7%AF%E7%94%B1%E8%BF%98%E8%A6%81%E9%85%8D%E5%9B%9E%E7%A8%8B"><span class="toc-number">3.3.</span> <span class="toc-text">两条缺省路由还要配回程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%87%BA%E7%BD%91%E5%92%8C%E5%8F%91%E5%B8%83%E5%AE%98%E7%BD%91%E5%88%86%E5%88%AB%E6%80%8E%E4%B9%88%E9%85%8D"><span class="toc-number">3.4.</span> <span class="toc-text">出网和发布官网分别怎么配</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#AP-%E6%9C%89%E4%BF%A1%E5%8F%B7%E4%B9%8B%E5%89%8D%EF%BC%8C%E5%85%88%E6%8B%BF%E5%88%B0%E7%AE%A1%E7%90%86%E5%9C%B0%E5%9D%80"><span class="toc-number">4.</span> <span class="toc-text">AP 有信号之前，先拿到管理地址</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%80%E4%B8%AA-AP-%E5%8F%A3%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E5%90%8C%E6%97%B6%E6%94%BE%E4%B8%89%E4%B8%AA-VLAN"><span class="toc-number">4.1.</span> <span class="toc-text">一个 AP 口为什么要同时放三个 VLAN</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#AC-%E5%B7%B2%E7%BB%8F%E5%AD%A6%E5%88%B0-MAC%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E6%98%BE%E7%A4%BA-idle"><span class="toc-number">4.2.</span> <span class="toc-text">AC 已经学到 MAC，为什么还显示 idle</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%83%BD%E6%90%9C%E5%88%B0-WiFi%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E7%82%B9%E8%BF%9E%E6%8E%A5%E6%B2%A1%E5%8F%8D%E5%BA%94"><span class="toc-number">4.3.</span> <span class="toc-text">能搜到 WiFi，为什么点连接没反应</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%93%AA%E4%BA%9B%E5%8C%85%E5%BA%94%E8%AF%A5%E8%A2%AB%E6%8C%A1%E4%BD%8F"><span class="toc-number">5.</span> <span class="toc-text">哪些包应该被挡住</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%90%8C%E4%B8%80%E5%8F%B0%E5%91%98%E5%B7%A5%E7%BB%88%E7%AB%AF%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%B7%AE%E4%B8%80%E4%B8%AA%E9%9B%B6"><span class="toc-number">5.1.</span> <span class="toc-text">同一台员工终端，两个地址差一个零</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%A0%A1%E5%9E%92%E6%9C%BA%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%AA%E5%89%A9%E4%B8%80%E5%8F%B0%E4%B8%8D%E9%80%9A"><span class="toc-number">6.</span> <span class="toc-text">堡垒机为什么只剩一台不通</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%88%E7%9C%8B%E7%94%B5%E8%84%91%E5%BE%80%E5%93%AA%E9%87%8C%E5%8F%91"><span class="toc-number">6.1.</span> <span class="toc-text">先看电脑往哪里发</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AF%B7%E6%B1%82%E4%BB%8E-ET2-%E8%BF%9B%EF%BC%8C%E5%9B%9E%E5%A4%8D%E4%BB%8E-ET6-%E8%BF%9B"><span class="toc-number">6.2.</span> <span class="toc-text">请求从 ET2 进，回复从 ET6 进</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%AA%8C%E6%94%B6%E6%97%B6%E7%95%99%E4%B8%8B%E5%93%AA%E4%BA%9B%E8%AF%81%E6%8D%AE"><span class="toc-number">7.</span> <span class="toc-text">验收时留下哪些证据</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%80%90%E5%8F%B0%E9%85%8D%E7%BD%AE%E5%AF%B9%E7%85%A7"><span class="toc-number">8.</span> <span class="toc-text">逐台配置对照</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/" title="数通第二阶段02：OSPF原理"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通第二阶段02：OSPF原理"/></a><div class="content"><a class="title" href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/" title="数通第二阶段02：OSPF原理">数通第二阶段02：OSPF原理</a><time datetime="2026-12-23T10:50:00.000Z" title="发表于 2026-12-23 10:50:00">2026-12-23</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通第二阶段01：动态路由基础"/></a><div class="content"><a class="title" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础">数通第二阶段01：动态路由基础</a><time datetime="2026-12-22T10:30:00.000Z" title="发表于 2026-12-22 10:30:00">2026-12-22</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="中小企业网双出口实验"/></a><div class="content"><a class="title" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验">中小企业网双出口实验</a><time datetime="2026-12-18T15:56:00.000Z" title="发表于 2026-12-18 15:56:00">2026-12-18</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通23：NAT地址转换"/></a><div class="content"><a class="title" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换">数通23：NAT地址转换</a><time datetime="2026-12-16T16:30:00.000Z" title="发表于 2026-12-16 16:30:00">2026-12-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通22：无线高级特性"/></a><div class="content"><a class="title" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性">数通22：无线高级特性</a><time datetime="2026-12-15T10:30:00.000Z" title="发表于 2026-12-15 10:30:00">2026-12-15</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>

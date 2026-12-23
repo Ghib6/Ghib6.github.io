@@ -1,0 +1,779 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数通23：NAT地址转换 | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="员工能上网，外面的客户却打不开公司网站。用同一套 eNSP 拓扑，从出口两侧的报文看懂静态 NAT、动态 NAT、NAPT、Easy IP 和 NAT Server。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数通23：NAT地址转换">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/16/2026-12-16-datacom-23-nat/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="员工能上网，外面的客户却打不开公司网站。用同一套 eNSP 拓扑，从出口两侧的报文看懂静态 NAT、动态 NAT、NAPT、Easy IP 和 NAT Server。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png">
+<meta property="article:published_time" content="2026-12-16T16:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-16T20:03:00.000Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="NAT">
+<meta property="article:tag" content="eNSP">
+<meta property="article:tag" content="网络出口">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "数通23：NAT地址转换",
+  "url": "https://www.ghib6.com/2026/12/16/2026-12-16-datacom-23-nat/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png",
+  "datePublished": "2026-12-16T16:30:00.000Z",
+  "dateModified": "2026-12-16T20:03:00.000Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/16/2026-12-16-datacom-23-nat/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数通23：NAT地址转换',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">48</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">10</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">数通23：NAT地址转换</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">数通23：NAT地址转换</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-16T16:30:00.000Z" title="发表于 2026-12-16 16:30:00">2026-12-16</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-16T20:03:00.000Z" title="更新于 2026-12-16 20:03:00">2026-12-16</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E5%9F%BA%E7%A1%80/">数通基础</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">6.9k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>25分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/16/2026-12-16-datacom-23-nat/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-16 20:03:00&quot;}" hidden></div><p>公司新搭了一台 Web 服务器。坐在工位上，打开 192.168.1.10 就能看到首页。换成手机流量，页面一直转圈。奇怪的是，办公室里的电脑访问外面的网站一直很正常。</p>
+<p>这两次访问，第一份报文从哪边来？员工先发请求，出口能记下这条连接。客户第一次来访时，出口收到的是一份发往公网地址的请求。要把它交给内网的 Web 服务器，出口还得提前知道该交给谁。</p>
+<span id="more"></span>
+
+<h2 id="NAT技术概述"><a href="#NAT技术概述" class="headerlink" title="NAT技术概述"></a>NAT技术概述</h2><h3 id="为什么不同地方都能用同一个地址"><a href="#为什么不同地方都能用同一个地址" class="headerlink" title="为什么不同地方都能用同一个地址"></a>为什么不同地方都能用同一个地址</h3><p>家里的电脑和咖啡店的收银机都可以叫 192.168.1.10。它们各自在自己的局域网中通信，地址相同也不冲突。可要让互联网上的服务器把响应送回来，仅凭这个地址就分不清该送到哪家了。</p>
+<p>IPv4 公有地址由相关机构统一管理和分配。私有地址可以在不同组织内部重复使用，公网通常不承载这些私网前缀的路由。常用的三个私网地址块如下。</p>
+<p style="text-align: center;"><small>表 1 IPv4 私有地址范围</small></p>
+
+<table>
+<thead>
+<tr>
+<th>地址块</th>
+<th>起始地址</th>
+<th>结束地址</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10.0.0.0&#x2F;8</td>
+<td>10.0.0.0</td>
+<td>10.255.255.255</td>
+</tr>
+<tr>
+<td>172.16.0.0&#x2F;12</td>
+<td>172.16.0.0</td>
+<td>172.31.255.255</td>
+</tr>
+<tr>
+<td>192.168.0.0&#x2F;16</td>
+<td>192.168.0.0</td>
+<td>192.168.255.255</td>
+</tr>
+</tbody></table>
+<p>注意第二行。172.16 到 172.31 才属于这个私网块。看到地址以 172 开头，还要继续看第二个字节。</p>
+<h3 id="一次网页访问经过出口两次"><a href="#一次网页访问经过出口两次" class="headerlink" title="一次网页访问经过出口两次"></a>一次网页访问经过出口两次</h3><p>NAT（Network Address Translation，网络地址转换）通常部署在出口路由器或防火墙上。它可以改写 IP 报文中的地址。再配合端口复用，许多终端就能共用少量公网地址，缓解 IPv4 公网地址紧张的问题。</p>
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-flow.png" alt="同一次访问在出口内外的四个观察点"></p>
+<p style="text-align: center;"><small>图 1 同一次访问在出口内外的四个观察点</small></p>
+
+<p>沿着图 1 的蓝色箭头看请求，再沿红色箭头看响应。</p>
+<ol>
+<li>PC 把报文交给网关 192.168.1.254。此时源 IP 是 192.168.1.10，目的 IP 仍是网站的 200.1.2.3。网关负责转发，IP 目的地址不用填网关。</li>
+<li>报文从出口发出去，源地址改为 122.1.2.1。网站看到的是这个地址。</li>
+<li>网站交换通信双方的角色，把响应发给 122.1.2.1。</li>
+<li>出口查到映射，把目的地址还原成 192.168.1.10，交给最初发请求的电脑。</li>
+</ol>
+<p>这里最容易混淆的是第三步。外网服务器发回了数据，但连接仍由内网电脑发起。判断能不能双向主动访问，要看<strong>没有现成会话时，外面能不能先发起一条新连接</strong>。</p>
+<div class="note info simple"><p>图 1 至图 4 用 122.1.2.x 解释报文。动手配置统一采用图 5 的企业出口和 122.1.1.0&#x2F;29。前面的单项对比练习把员工 PC 手动设为 192.168.1.1&#x2F;24，网关为 192.168.1.254。文末综合案例改用 DHCP 自动取址。两者共用 ISP-PE 和交换机配置。一次只选一套，切换前恢复初始快照。</p>
+</div>
+
+<h2 id="静态NAT"><a href="#静态NAT" class="headerlink" title="静态NAT"></a>静态NAT</h2><h3 id="给一台主机固定一个公网地址"><a href="#给一台主机固定一个公网地址" class="headerlink" title="给一台主机固定一个公网地址"></a>给一台主机固定一个公网地址</h3><p>假设 192.168.1.1、.2、.3 分别固定映射到 122.1.2.1、.2、.3。第一台电脑访问 200.1.2.3 时，出口把源地址换为 122.1.2.1。即使暂时没有流量，这个对应关系也一直保留。</p>
+<p>再让外网主机 202.1.2.3 主动访问第三台主机，看看回包为什么必须使用同一个公网地址。</p>
+<p style="text-align: center;"><small>表 2 外网主动访问第三台主机时的静态映射</small></p>
+
+<table>
+<thead>
+<tr>
+<th>观察位置</th>
+<th>源 IP</th>
+<th>目的 IP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>外网请求进入出口</td>
+<td>202.1.2.3</td>
+<td>122.1.2.3</td>
+</tr>
+<tr>
+<td>请求送达内网</td>
+<td>202.1.2.3</td>
+<td>192.168.1.3</td>
+</tr>
+<tr>
+<td>内网主机响应</td>
+<td>192.168.1.3</td>
+<td>202.1.2.3</td>
+</tr>
+<tr>
+<td>响应发往外网</td>
+<td>122.1.2.3</td>
+<td>202.1.2.3</td>
+</tr>
+</tbody></table>
+<p>如果最后一行写成 122.1.2.2，就串到了第二台主机。静态 NAT 让两边都能按固定映射发起访问，前提是有路由、访问策略允许、目标服务也在运行。它的代价同样直接，三台主机长期占用三个公网地址。</p>
+<h3 id="接口配置和全局配置"><a href="#接口配置和全局配置" class="headerlink" title="接口配置和全局配置"></a>接口配置和全局配置</h3><p><code>global</code> 后面填对外使用的地址，<code>inside</code> 后面填实际主机地址。下面给员工 PC 固定分配 122.1.1.1。接口写法直接在外网口建立映射。全局写法先定义映射，再到外网口执行 <code>nat static enable</code>。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">CE1 接口方式</button><button type="button" class="tab">CE1 全局方式</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">nat static global 122.1.1.1 inside 192.168.1.1</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">nat static global 122.1.1.1 inside 192.168.1.1</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">nat static enable</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>从员工 PC 访问 200.1.2.2，在 CE1 外侧应看到源地址 122.1.1.1。再从公网侧测试 122.1.1.1，在内侧观察目的地址是否变成 192.168.1.1。若只看到请求进入内网，先检查 PC 是否允许响应、默认网关是否正确。</p>
+<h2 id="动态NAT"><a href="#动态NAT" class="headerlink" title="动态NAT"></a>动态NAT</h2><h3 id="公网地址什么时候能给下一台电脑用"><a href="#公网地址什么时候能给下一台电脑用" class="headerlink" title="公网地址什么时候能给下一台电脑用"></a>公网地址什么时候能给下一台电脑用</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-dynamic.png" alt="动态 NAT 从地址池选出空闲地址并建立临时映射"></p>
+<p style="text-align: center;"><small>图 2 动态 NAT 从地址池选出空闲地址并建立临时映射</small></p>
+
+<p>图 2 中，192.168.1.2 已经占用了 122.1.2.1，所以它标着 In Use。192.168.1.1 此时开始访问网站，出口挑中空闲的 122.1.2.2，建立临时对应关系。回包发到 .2，出口查表送给 192.168.1.1。</p>
+<p>当关联会话结束、映射被回收，公网地址重新变为可分配状态。关掉浏览器后，设备可能还在等待老化计时器到期。这个时间差能解释为什么刚退出一台电脑，另一台还要等一会儿才能上网。</p>
+<h3 id="只换地址的配置"><a href="#只换地址的配置" class="headerlink" title="只换地址的配置"></a>只换地址的配置</h3><div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">CE1 动态NAT</button><button type="button" class="tab">CE1 NAPT</button><button type="button" class="tab">CE1 Easy IP</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">nat address-group 1 122.1.1.1 122.1.1.5</span><br><span class="line">acl number 2000</span><br><span class="line">rule 5 permit source 192.168.1.1 0</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">nat outbound 2000 address-group 1 no-pat</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">nat address-group 1 122.1.1.1 122.1.1.5</span><br><span class="line">acl number 2000</span><br><span class="line">rule 5 permit source 192.168.1.1 0</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">nat outbound 2000 address-group 1</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">acl number 2000</span><br><span class="line">rule 5 permit source 192.168.1.1 0</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">nat outbound 2000</span><br><span class="line">quit</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>先看第一个标签。地址组 1 提供五个公网地址。ACL 2000 的反掩码为 0，只选中员工 PC，避免把服务器的流量也算进来。外网口把两者关联起来，末尾的 <code>no-pat</code> 指定只转换地址。</p>
+<p><strong>池里有五个可用地址，最多同时维持五个不同内网地址的一对一绑定。</strong> 一台电脑开五个网页，仍然可以沿用同一个地址。这个实验只放行一台 PC，想观察地址耗尽，可以临时增加测试终端，把 ACL 的匹配范围相应扩大，再比较前五台与第六台的会话。只增加终端、保留原 ACL，测到的会是规则未匹配。</p>
+<h2 id="NAPT与Easy-IP"><a href="#NAPT与Easy-IP" class="headerlink" title="NAPT与Easy IP"></a>NAPT与Easy IP</h2><h3 id="同一个公网地址怎样区分两台电脑"><a href="#同一个公网地址怎样区分两台电脑" class="headerlink" title="同一个公网地址怎样区分两台电脑"></a>同一个公网地址怎样区分两台电脑</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" alt="两台电脑共用 122.1.2.2 并由端口区分会话"></p>
+<p style="text-align: center;"><small>图 3 两台电脑共用 122.1.2.2 并由端口区分会话</small></p>
+
+<p>切到上一节的第二个标签，地址组和 ACL 都没变，只去掉了 <code>no-pat</code>。NAPT（网络地址端口转换）可以同时处理 IP 地址和传输层端口。对照图 3，两台电脑都访问同一台 Web 服务器的 TCP 80 端口。</p>
+<ul>
+<li>第一台从 <code>192.168.1.1:10321</code> 发出请求，外侧看到 <code>122.1.2.2:1025</code>。</li>
+<li>第二台从 <code>192.168.1.2:17087</code> 发出请求，外侧看到 <code>122.1.2.2:1026</code>。</li>
+</ul>
+<p>服务器响应第一台时，报文从 <code>200.1.2.3:80</code> 发往 <code>122.1.2.2:1025</code>。出口根据协议和会话记录，把目的改回 <code>192.168.1.1:10321</code>。发往 1026 的那份响应才交给第二台。</p>
+<p>1025、1026 是这一次分配的示例。设备可能保留原端口，也可能重新分配。抓包验收时，拿实际会话对照，别把端口是否变化当成唯一判断条件。</p>
+<h3 id="只有一个出口地址怎么办"><a href="#只有一个出口地址怎么办" class="headerlink" title="只有一个出口地址怎么办"></a>只有一个出口地址怎么办</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-easy.png" alt="Easy IP 使用外网接口自身的地址做端口复用"></p>
+<p style="text-align: center;"><small>图 4 Easy IP 使用外网接口自身的地址做端口复用</small></p>
+
+<p>图 4 的两条记录都使用 122.1.2.1，因为它就是出口接口的地址。Easy IP 是一种特殊的 NAPT。第三个标签里只剩 <code>nat outbound 2000</code>，省去了地址池。家用宽带、小型办公室通过 DHCP 或 PPPoE 动态获取地址时，这种方式很方便。</p>
+<p>换到本文实验，CE1 外网接口用了 10.0.12.1，所以第三个标签会转换成 <strong>10.0.12.1</strong>。模拟运营商与它直连，回包能送到。真实互联网不会为这个私网地址提供全球路由，接入公网还需要上游转换或可路由的公网地址。</p>
+<h3 id="怎么看规则、映射和会话"><a href="#怎么看规则、映射和会话" class="headerlink" title="怎么看规则、映射和会话"></a>怎么看规则、映射和会话</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">display nat address-group 1 verbose</span><br><span class="line">display nat outbound</span><br><span class="line">display firewall-nat session aging-time</span><br><span class="line">display nat mapping-mode</span><br><span class="line">display nat mapping table all</span><br><span class="line">display nat mapping table number</span><br><span class="line">display nat session all</span><br><span class="line">display nat session all verbose</span><br></pre></td></tr></table></figure>
+
+<p>先用 <code>display nat outbound</code> 看规则绑在哪个接口、匹配哪条 ACL，再按地址组编号核对起止地址。Easy IP 无须查池。地址池字段可参考<a target="_blank" rel="noopener" href="https://info.support.huawei.com/network/ptmngsys/Web/tsrev_ar/cn/content/ar/26_edesk_unable_to_websurf/AR_edesk_unable_to_websurf_edesk006.html">华为的 NAT Outbound 排查示例</a>。</p>
+<p>接着让 PC 发起访问，趁连接活跃查会话。映射模式、表项明细和数量用于观察当前映射，老化时间用来解释表项何时消失。不同 AR 镜像支持的查询子命令有差异，遇到不识别的参数，先用 <code>display nat ?</code> 核对，再配合两侧抓包。</p>
+<h2 id="NAT-Server"><a href="#NAT-Server" class="headerlink" title="NAT Server"></a>NAT Server</h2><h3 id="让客户主动访问内网网站"><a href="#让客户主动访问内网网站" class="headerlink" title="让客户主动访问内网网站"></a>让客户主动访问内网网站</h3><p>公司只想发布一个网站，可以把公网地址上的一个 TCP 端口固定映射到内部 Web 服务。比如把 <code>122.1.2.1:80</code> 指向 <code>192.168.1.10:80</code>。客户第一次访问时，路由器已经知道这个请求该送到哪里。</p>
+<p style="text-align: center;"><small>表 3 同一条 HTTP 连接的请求和响应</small></p>
+
+<table>
+<thead>
+<tr>
+<th>观察位置</th>
+<th>源地址与端口</th>
+<th>目的地址与端口</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>外网请求</td>
+<td>200.1.2.3:47819</td>
+<td>122.1.2.1:80</td>
+</tr>
+<tr>
+<td>内网收到</td>
+<td>200.1.2.3:47819</td>
+<td>192.168.1.10:80</td>
+</tr>
+<tr>
+<td>内网响应</td>
+<td>192.168.1.10:80</td>
+<td>200.1.2.3:47819</td>
+</tr>
+<tr>
+<td>外网收到</td>
+<td>122.1.2.1:80</td>
+<td>200.1.2.3:47819</td>
+</tr>
+</tbody></table>
+<p>从上往下读，客户端始终是 200.1.2.3，临时端口始终是 47819。请求进入时改目的，响应出去时改源。内外端口恰好都用 80，所以数字相同。如果外面使用 8080，里面仍监听 80，访问者就得在网址里带上 8080。</p>
+<h3 id="怎样确认发布的是哪个服务"><a href="#怎样确认发布的是哪个服务" class="headerlink" title="怎样确认发布的是哪个服务"></a>怎样确认发布的是哪个服务</h3><p>在外网接口下，<code>nat server protocol tcp global 122.1.2.1 80 inside 192.168.1.10 80</code> 只指定了 TCP 80。UDP 需要单独匹配。查看 <code>display nat server</code> 可以核对固定规则，也可以按 global、inside、interface 或 ACL 筛选。再查会话，确认有没有实际访问。</p>
+<div class="note warning simple"><p>ping 用的是 ICMP。只发布 TCP 80 时，公网地址能否 ping 通都无法证明网页是否可用。应当用外侧客户端建立 TCP 连接，进一步确认收到的是目标网站的内容。</p>
+</div>
+
+<h2 id="配置案例"><a href="#配置案例" class="headerlink" title="配置案例"></a>配置案例</h2><h3 id="实验接线与地址规划"><a href="#实验接线与地址规划" class="headerlink" title="实验接线与地址规划"></a>实验接线与地址规划</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-lab.png" alt="企业员工和内网 Web 服务器通过 CE1 接入 ISP-PE"></p>
+<p style="text-align: center;"><small>图 5 企业出口接线（员工 PC 改用 DHCP，忽略图中固定地址）</small></p>
+
+<p>员工电脑接入交换机后，由 CE1 自动分配私网地址和网关。企业 Web 服务器固定使用 192.168.1.10，方便外网客户始终访问同一台服务器。</p>
+<p>企业拿到 122.1.1.0&#x2F;29，员工要访问公网服务器，内外用户都要访问企业网站。先把这一段算清楚。掩码为 255.255.255.248，共八个地址。.0 是网络地址，.7 是广播地址。把 .1 到 .5 留给员工 NAPT，把 .6 的 TCP 80 单独留给网站。</p>
+<p>本例按运营商把整个 &#x2F;29 路由到 CE1 的方式搭建。补充的独立互联段、端口和 VLAN 如表 4 所示。若运营商要求用 &#x2F;29 中的地址直接做互联，必须先扣除双方接口占用的地址，再重新划池。</p>
+<p style="text-align: center;"><small>表 4 接线与终端参数</small></p>
+
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>接线</th>
+<th>IP 地址</th>
+<th>默认网关或下一跳</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>员工 PC</td>
+<td>接 SW 的 GE0&#x2F;0&#x2F;1</td>
+<td>DHCP 自动获取 192.168.1.64～192.168.1.127，掩码 &#x2F;24</td>
+<td>自动获取 192.168.1.254</td>
+</tr>
+<tr>
+<td>企业 Web</td>
+<td>接 SW 的 GE0&#x2F;0&#x2F;2</td>
+<td>192.168.1.10&#x2F;24</td>
+<td>192.168.1.254</td>
+</tr>
+<tr>
+<td>CE1 内侧</td>
+<td>GE0&#x2F;0&#x2F;1 接 SW 的 GE0&#x2F;0&#x2F;3</td>
+<td>192.168.1.254&#x2F;24</td>
+<td>直连</td>
+</tr>
+<tr>
+<td>CE1 外侧</td>
+<td>GE0&#x2F;0&#x2F;0 接 ISP-PE 的 GE0&#x2F;0&#x2F;0</td>
+<td>10.0.12.1&#x2F;30</td>
+<td>10.0.12.2</td>
+</tr>
+<tr>
+<td>ISP-PE 企业侧</td>
+<td>GE0&#x2F;0&#x2F;0</td>
+<td>10.0.12.2&#x2F;30</td>
+<td>到 &#x2F;29 经 10.0.12.1</td>
+</tr>
+<tr>
+<td>ISP-PE 服务器侧</td>
+<td>GE0&#x2F;0&#x2F;1</td>
+<td>200.1.2.1&#x2F;30</td>
+<td>直连</td>
+</tr>
+<tr>
+<td>公网服务器</td>
+<td>接 ISP-PE 的 GE0&#x2F;0&#x2F;1</td>
+<td>200.1.2.2&#x2F;30</td>
+<td>200.1.2.1</td>
+</tr>
+</tbody></table>
+<p>图中只有一个企业出口，下面统一叫 CE1。实验使用隔离的模拟网络，公网地址只用于演示。命令尚未在 eNSP 镜像上实测，下文列出预期结果和判断方法。</p>
+<h3 id="三台设备完整配置"><a href="#三台设备完整配置" class="headerlink" title="三台设备完整配置"></a>三台设备完整配置</h3><p>先按表 4 设置两台服务器的固定地址，再依次配置 SW、ISP-PE 和 CE1。等 CE1 配好后，再让员工 PC 申请地址。最后两个标签是 CE1 的两套完整配置，从空配置开始，<strong>选一套执行即可</strong>。</p>
+<ul>
+<li><strong>CE1 DHCP 与 NAPT</strong> 适合先验证员工上网。内网员工也能直接打开企业网站，外网客户暂时没有访问入口。</li>
+<li><strong>CE1 DHCP、NAPT 与网站发布</strong> 满足本题全部要求。员工上网仍然走同一个 NAPT 地址池，另外用 122.1.1.6 的 TCP 80 发布企业网站。</li>
+</ul>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW</button><button type="button" class="tab">ISP-PE</button><button type="button" class="tab">CE1 DHCP 与 NAPT</button><button type="button" class="tab">CE1 DHCP、NAPT 与网站发布</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW</span><br><span class="line">vlan batch 10</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 10</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display vlan</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname ISP-PE</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.2 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 200.1.2.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 122.1.1.0 29 10.0.12.1</span><br><span class="line">return</span><br><span class="line">display ip routing-table</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">dhcp enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select interface</span><br><span class="line">dhcp server excluded-ip-address 192.168.1.1 192.168.1.63</span><br><span class="line">dhcp server excluded-ip-address 192.168.1.128 192.168.1.253</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">nat address-group 1 122.1.1.1 122.1.1.5</span><br><span class="line">acl number 2000</span><br><span class="line">rule 5 permit source 192.168.1.64 0.0.0.63</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">nat outbound 2000 address-group 1</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br><span class="line">display ip routing-table</span><br><span class="line">display ip pool</span><br><span class="line">display acl 2000</span><br><span class="line">display nat address-group 1</span><br><span class="line">display nat outbound</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname CE1</span><br><span class="line">dhcp enable</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 192.168.1.254 24</span><br><span class="line">undo shutdown</span><br><span class="line">dhcp select interface</span><br><span class="line">dhcp server excluded-ip-address 192.168.1.1 192.168.1.63</span><br><span class="line">dhcp server excluded-ip-address 192.168.1.128 192.168.1.253</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 30</span><br><span class="line">undo shutdown</span><br><span class="line">quit</span><br><span class="line">ip route-static 0.0.0.0 0 10.0.12.2</span><br><span class="line">nat address-group 1 122.1.1.1 122.1.1.5</span><br><span class="line">acl number 2000</span><br><span class="line">rule 5 permit source 192.168.1.64 0.0.0.63</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">nat outbound 2000 address-group 1</span><br><span class="line">nat server protocol tcp global 122.1.1.6 80 inside 192.168.1.10 80</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br><span class="line">display ip routing-table</span><br><span class="line">display ip pool</span><br><span class="line">display acl 2000</span><br><span class="line">display nat address-group 1</span><br><span class="line">display nat outbound</span><br><span class="line">display nat server</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<h3 id="员工电脑怎样自动获取地址"><a href="#员工电脑怎样自动获取地址" class="headerlink" title="员工电脑怎样自动获取地址"></a>员工电脑怎样自动获取地址</h3><p>CE1 先用 <code>dhcp enable</code> 开启 DHCP，再在内网口 GE0&#x2F;0&#x2F;1 执行 <code>dhcp select interface</code>。接口地址 192.168.1.254&#x2F;24 决定了地址池所在的网段，也作为默认网关下发。两条排除命令留出 .1～.63 和 .128～.253，其中包括服务器的 .10。接口自身的 .254 不参与分配，剩下 .64～.127 共 64 个地址供员工使用。</p>
+<ol>
+<li>打开 eNSP 员工 PC 的基础配置，把 IPv4 获取方式从静态改为 DHCP，点击应用。若之前做过单项实验，确认原来的 192.168.1.1 已经换掉。</li>
+<li>在 PC 命令行执行 <code>ipconfig</code>，记下实际获得的地址。掩码应为 255.255.255.0，默认网关应为 192.168.1.254。用 <code>ping 192.168.1.254</code> 检查到网关的连通性。</li>
+<li>在 CE1 执行 <code>display ip pool</code>，检查接口池的已用地址数。想观察取址过程，可以在申请前先抓取 GE0&#x2F;0&#x2F;1 的报文，用 <code>udp.port == 67 || udp.port == 68</code> 筛选，依次查看首次取址的 Discover、Offer、Request 和 ACK。</li>
+</ol>
+<p>本实验直接用 IP 访问网页，无须配置 DNS。若一直拿不到地址，先查 SW 三个端口的 VLAN、CE1 内网口状态和 DHCP 地址池余量。此时还没有发起公网访问，NAPT 会话表为空很正常。</p>
+<p>SW 的三个口都在 VLAN 10。员工访问 192.168.1.10 时，先通过 ARP 获得服务器 MAC，再经过交换机直接通信。这次本地访问不经过 NAPT。</p>
+<p>ISP-PE 上那条 &#x2F;29 路由负责两件事。员工上网之后，网站回给地址池的响应要靠它返回。客户首次访问 .6 时，请求同样要靠它送到 CE1。不要为了让测试通过，额外在 ISP-PE 上加一条去往 192.168.1.0&#x2F;24 的路由，否则私网报文也可能直接收到回应，掩盖漏配的 NAT。</p>
+<h3 id="CE1怎样用地址池做NAPT"><a href="#CE1怎样用地址池做NAPT" class="headerlink" title="CE1怎样用地址池做NAPT"></a>CE1怎样用地址池做NAPT</h3><p>跟着员工电脑发往 200.1.2.2 的第一份请求，看看上面几条命令分别管哪一步。</p>
+<ol>
+<li><strong>确定出口。</strong> PC 把请求交给 192.168.1.254。CE1 查路由表，匹配默认路由，下一跳是 10.0.12.2，报文从 GE0&#x2F;0&#x2F;0 发出。因此要在这个接口下绑定转换规则。</li>
+<li><strong>选中员工流量。</strong> ACL 2000 的 <code>rule 5 permit source 192.168.1.64 0.0.0.63</code> 正好匹配 .64～.127。这里的反掩码只限定哪些源地址参与转换，员工 PC 的子网掩码仍是 &#x2F;24。即使续租后地址改变，只要还在分配范围内，新连接就能命中规则。</li>
+<li><strong>分配公网地址和端口。</strong> <code>nat address-group 1 122.1.1.1 122.1.1.5</code> 定义地址池。外网口上的 <code>nat outbound 2000 address-group 1</code> 把 ACL 2000 和地址组 1 关联起来。保留 <code>address-group 1</code>，末尾不加 <code>no-pat</code>，这样多条会话就能通过端口复用同一个池内地址。</li>
+<li><strong>把响应交回 PC。</strong> 公网服务器把响应发到池内地址，ISP-PE 根据 &#x2F;29 路由交给 CE1。CE1 查会话表，还原出员工 PC 本次获得的私网地址和原来的客户端端口，再从 GE0&#x2F;0&#x2F;1 发回。</li>
+</ol>
+<div class="note info simple"><p>执行 <code>display nat outbound</code>，确认 GE0&#x2F;0&#x2F;0 关联 ACL 2000 和地址组 1。等员工打开公网网页，再查 <code>display nat session all</code>。转换后的源地址应落在 122.1.1.1 到 122.1.1.5 之间。若看到 10.0.12.1，先检查外网口的规则是否漏了 <code>address-group 1</code>。</p>
+</div>
+
+<h3 id="启动服务与验证访问"><a href="#启动服务与验证访问" class="headerlink" title="启动服务与验证访问"></a>启动服务与验证访问</h3><p>确认员工 PC 已取得租约，两台服务器仍使用表 4 的固定地址。企业 Web 与公网服务器都开启 HTTP，监听 TCP 80，分别放置写有 Enterprise 和 Public 的测试首页，方便辨认实际访问到了哪台服务器。</p>
+<ol>
+<li><strong>内网访问企业网站。</strong> 员工浏览器打开 <code>http://192.168.1.10/</code>，应看到 Enterprise。若失败，先查终端掩码、交换机 VLAN 和 HTTP 服务。这个测试不经过出口。</li>
+<li><strong>员工访问外网。</strong> 打开 <code>http://200.1.2.2/</code>，应看到 Public。若终端只有命令行，可以先 ping 200.1.2.2 验证地址转换，再用有浏览器的客户端检查 HTTP 和端口。</li>
+<li><strong>外网访问企业网站。</strong> 从 200.1.2.2 打开 <code>http://122.1.1.6/</code>。只配置 NAPT 时，预期打不开。选用带网站发布的配置后，应看到 Enterprise。若 eNSP 的 Server 节点没有浏览器，先完成第二项，再将它换成 Client，沿用相同的 IP、掩码和网关。不要让两个节点同时占用 .2。</li>
+</ol>
+<p>内网用户本次直接访问私网地址。若要求员工也能用公网地址访问网站，还要另行考虑 NAT 回流，或者让内部 DNS 把同一个域名解析到服务器私网地址。</p>
+<h3 id="抓包与会话核对"><a href="#抓包与会话核对" class="headerlink" title="抓包与会话核对"></a>抓包与会话核对</h3><p>在 CE1 的 GE0&#x2F;0&#x2F;1 和 GE0&#x2F;0&#x2F;0 同时开始抓包，重新打开网页。Wireshark 中用 <code>tcp.port == 80</code> 缩小范围，先看建立连接的 SYN，再看对应的 SYN、ACK。趁连接还在，回到 CE1 执行下面的命令。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">display acl 2000</span><br><span class="line">display nat outbound</span><br><span class="line">display nat address-group 1</span><br><span class="line">display nat server</span><br><span class="line">display nat session all</span><br></pre></td></tr></table></figure>
+
+<p style="text-align: center;"><small>表 5 两次访问在出口两侧的预期变化</small></p>
+
+<table>
+<thead>
+<tr>
+<th>方向</th>
+<th>GE0&#x2F;0&#x2F;1 内侧</th>
+<th>GE0&#x2F;0&#x2F;0 外侧</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>员工请求公网网站</td>
+<td>源 192.168.1.100:10321</td>
+<td>源 122.1.1.2:1025</td>
+</tr>
+<tr>
+<td>公网网站响应</td>
+<td>目的 192.168.1.100:10321</td>
+<td>目的 122.1.1.2:1025</td>
+</tr>
+<tr>
+<td>客户请求企业网站</td>
+<td>目的 192.168.1.10:80</td>
+<td>目的 122.1.1.6:80</td>
+</tr>
+<tr>
+<td>企业网站响应</td>
+<td>源 192.168.1.10:80</td>
+<td>源 122.1.1.6:80</td>
+</tr>
+</tbody></table>
+<p>假设本次 DHCP 分配了 192.168.1.100。前两行的私网地址、公网地址和临时端口都以实际租约和会话为准。去程从左向右读，回程从右向左读。第三行由外部发起，阅读顺序也要跟着反过来。核对会话时，把真实端口、转换前后地址和远端地址一起记下来。</p>
+<h3 id="员工能上网，客户却打不开网站"><a href="#员工能上网，客户却打不开网站" class="headerlink" title="员工能上网，客户却打不开网站"></a>员工能上网，客户却打不开网站</h3><p>以下排查以已经配置网站发布为前提。仅做 NAPT 时，表 5 的前两行就是本次要验证的流量。</p>
+<p>先在隔离实验里暂停企业 Web 的 HTTP 服务，保留 CE1 上两条 NAT 配置。再做一次外部访问。固定映射仍然能查到，外侧请求也可能已被转到 192.168.1.10，但浏览器收不到正常网页。恢复 HTTP 后重新访问，确认返回 Enterprise。</p>
+<p>平时遇到同样的故障，可以按两侧的报文定位。</p>
+<ul>
+<li><strong>外侧没有请求。</strong> 检查客户访问的地址和端口，再去 ISP-PE 核对 &#x2F;29 路由。</li>
+<li><strong>外侧有请求，内侧没有。</strong> 检查规则所在接口、TCP 或 UDP、global 地址和端口，以及设备访问策略。</li>
+<li><strong>内侧有请求，没有响应。</strong> 检查服务监听、主机访问控制和默认网关。同网段访问成功也可能漏掉网关配置。</li>
+<li><strong>内侧有响应。</strong> 继续看外侧源是否恢复为 122.1.1.6:80，再看客户端有没有完成握手。握手完成却没有正确页面，再查 HTTP 服务。</li>
+</ul>
+<h3 id="两家企业的员工能直接互访吗"><a href="#两家企业的员工能直接互访吗" class="headerlink" title="两家企业的员工能直接互访吗"></a>两家企业的员工能直接互访吗</h3><p><strong>按图 5 的配置，企业 1 没有到企业 2 员工私网的专用路径，也没有给员工电脑设置入站映射，不能据此实现两边员工直接互访。</strong> 图里没有给出企业 2 的地址和出口策略，无法判断它是否另行发布了服务。</p>
+<p>假设两家都只用 NAPT 上网。企业 1 的员工访问公共网站时，出口记下的是这次连接。企业 2 的员工知道企业 1 的公网 IP，也没有一条固定规则指向那台员工电脑。若只需要访问企业官网，使用刚配置的 .6 端口映射即可。若要两个私网互通，可以部署站点间 VPN，核对双方路由、访问策略和网段是否重叠。</p>
+<h2 id="重点回顾"><a href="#重点回顾" class="headerlink" title="重点回顾"></a>重点回顾</h2><p style="text-align: center;"><small>表 6 NAPT、Easy IP 和 NAT Server 的转换原理及应用场景</small></p>
+
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>NAPT</th>
+<th>Easy IP</th>
+<th>NAT Server</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>转换原理</td>
+<td>同时转换 IP 地址和端口号</td>
+<td>同时转换 IP 地址和端口号</td>
+<td>同时转换 IP 地址和端口号</td>
+</tr>
+<tr>
+<td>转换关系</td>
+<td>动态映射</td>
+<td>动态映射</td>
+<td>静态映射</td>
+</tr>
+<tr>
+<td>转换对象</td>
+<td>内网终端的私网 IP</td>
+<td>内网终端的私网 IP</td>
+<td>内网服务器的私网 IP</td>
+</tr>
+<tr>
+<td>转换目标</td>
+<td>地址池的公网地址</td>
+<td>接口下的公网地址</td>
+<td>静态公网地址</td>
+</tr>
+<tr>
+<td>是否支持双向互访</td>
+<td>否，只支持从内到外主动发起</td>
+<td>否，只支持从内到外主动发起</td>
+<td>是，主要用于从外到内的流量</td>
+</tr>
+<tr>
+<td>应用场景</td>
+<td>内网用户需要上网且终端量大，有多余的公网 IP</td>
+<td>① 内网用户需要上网且终端量少，只有一个公网 IP。② 出口获取的公网 IP 不固定</td>
+<td>内网服务器需要供外网用户主动访问，例如公司官网</td>
+</tr>
+</tbody></table>
+<p>注：表中端口转换指可按端口建立映射，内外端口值可以相同。双向互访限定在对应映射和访问策略允许的范围内。NAT Server 发布 TCP 80，不会自动开放服务器的其他端口。</p>
+<p>另外两种只转换地址的方式也要分清。静态 NAT 长期保留一对一映射，动态 NAT 加 <code>no-pat</code> 后按需临时占用地址。临时分配提高的是不同时段的地址利用率，多台电脑同时共用一个公网地址要靠端口复用。</p>
+<h2 id="面试问题"><a href="#面试问题" class="headerlink" title="面试问题"></a>面试问题</h2><h3 id="一台电脑能上网，能证明NAT配置正确吗？"><a href="#一台电脑能上网，能证明NAT配置正确吗？" class="headerlink" title="一台电脑能上网，能证明NAT配置正确吗？"></a>一台电脑能上网，能证明NAT配置正确吗？</h3><p>我会先确认这台电脑的实际流量从哪个接口出去，再对照出口两侧的源地址。如果模拟运营商恰好有一条回私网的路由，即使源地址没换，ping 也可能成功。我会把外侧抓到的地址和 CE1 会话里记录的地址对上，再判断是哪条规则生效了。</p>
+<h3 id="动态NAT和NAPT最直接的区别是什么？"><a href="#动态NAT和NAPT最直接的区别是什么？" class="headerlink" title="动态NAT和NAPT最直接的区别是什么？"></a>动态NAT和NAPT最直接的区别是什么？</h3><p>我会拿只有一个空闲公网地址的情况来说明。做动态一对一转换时，第一台电脑占用这个地址后，第二台得等它释放。做 NAPT 时，只要还有可用的端口和会话资源，两台就可以同时访问同一个网站。华为这组命令里，我会特别看地址组后面有没有 no-pat。</p>
+<h3 id="公司申请了六个可用地址，你会怎么分？"><a href="#公司申请了六个可用地址，你会怎么分？" class="headerlink" title="公司申请了六个可用地址，你会怎么分？"></a>公司申请了六个可用地址，你会怎么分？</h3><p>我先确认运营商怎么交付地址。像这次有独立互联段，整个 &#x2F;29 都路由到企业，我就留一个地址发布网站，另外五个放进员工地址池。如果双方互联也要从这六个地址里取，先扣掉已占用的地址。最后从公网侧访问网站，再看员工的会话，验证两种业务都正常。</p>
+<h3 id="内网网站能打开，外网打不开，为什么还要查服务器网关？"><a href="#内网网站能打开，外网打不开，为什么还要查服务器网关？" class="headerlink" title="内网网站能打开，外网打不开，为什么还要查服务器网关？"></a>内网网站能打开，外网打不开，为什么还要查服务器网关？</h3><p>同网段的员工访问服务器时，服务器可以直接把响应交给员工，哪怕默认网关填错也可能正常。外部客户的源地址在另一个网段，服务器得把响应交给 CE1。如果抓包看到请求已经到达 192.168.1.10，响应却没回到 CE1，我会先核对服务器的网关和回程路由。</p>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-16-datacom-23-nat"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/16/2026-12-16-datacom-23-nat/">https://www.ghib6.com/2026/12/16/2026-12-16-datacom-23-nat/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/eNSP/">eNSP</a><a class="post-meta__tags" href="/tags/NAT/">NAT</a><a class="post-meta__tags" href="/tags/%E7%BD%91%E7%BB%9C%E5%87%BA%E5%8F%A3/">网络出口</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="info"><div class="info-1"><div class="info-item-1">上一篇</div><div class="info-item-2">中小企业网双出口实验</div></div><div class="info-2"><div class="info-item-1">五台交换机，为什么只剩一台不通第一次用电脑当堡垒机，管理地址一个也 ping 不通。查 Windows 路由表，去 10.0.1.2 的包居然从家里的 WiFi 出去了。换到环回网卡、补上路由后，核心和三台交换机都回了包，偏偏接监控的 Access-SW3 还是超时。 当时我一直在看堡垒机接入的 SJZX-SW。翻了半天，连一条 ACL 都没有。最后查到拦截的位置在核心，方向是 Access-SW3 发回来的那一侧。 这篇把接线、配置和排查过程放在一起。看到超时时，先记下谁发、发给谁，再沿原路找回包。   先看拓扑 图中双线表示两条物理线组成一个 Eth-Trunk，虚线表示无线关联。ET 是 Eth-Trunk 的缩写，V 表示 VLAN。原方案用两台核心堆叠，这次在 eNSP 里用一台 S5700 模拟逻辑核心。断一根成员线可以测链路冗余，关掉这台核心，整个园区都会断。 三台 Router 分别模拟 Internet、ISP1、ISP2。Internet 的 LoopBack0 配 8.8.8.8/32，在实验里 ping 它只说明到达了模拟外网。企业出口用 AR3260，加...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通22：无线高级特性</div></div><div class="info-2"><div class="info-item-1">上午九点，报告厅陆续坐满。前几排的同学已经能上网，后面进来的人也能连上 Hall，却一直停在“正在获取 IP 地址”。管理员查了两眼，发现 VLAN 100 的租约发完了，旁边 VLAN 101 还有一大半空着。 有人提议再装一台 AP。新 AP 接上线，拿到了管理地址，控制器上却找不到它。 两次都能看到 DHCP 的影子，排查方向却不同。第一次要看手机被分到了哪个业务 VLAN，第二次要看 DHCP 回给 AP 的报文里有没有告诉它去哪里找 AC。等两件事都处理好，还有一个问题要在开会前想清楚。主 AC 如果突然下线，谁来接管这些 AP 和已经入网的用户？   VLAN Pool同一个无线名称怎样用上多个网段一个 VAP 固定使用 VLAN 100 时，再加 AP 也不会给这个网段多出一个可用地址。扩大子网能增加地址数量，同时也扩大了广播域。报告厅这种人流集中的场所，可以让一个 SSID 对应多个较小的业务 VLAN。 VLAN Pool 把一组 VLAN 放进池里。用户上线时，设备先按算法给用户选 VLAN，随后 DHCP 服务器从对应的地址池分配 IP。假设第一台手机进入 ...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-18</div><div class="info-item-2">中小企业网双出口实验</div></div><div class="info-2"><div class="info-item-1">五台交换机，为什么只剩一台不通第一次用电脑当堡垒机，管理地址一个也 ping 不通。查 Windows 路由表，去 10.0.1.2 的包居然从家里的 WiFi 出去了。换到环回网卡、补上路由后，核心和三台交换机都回了包，偏偏接监控的 Access-SW3 还是超时。 当时我一直在看堡垒机接入的 SJZX-SW。翻了半天，连一条 ACL 都没有。最后查到拦截的位置在核心，方向是 Access-SW3 发回来的那一侧。 这篇把接线、配置和排查过程放在一起。看到超时时，先记下谁发、发给谁，再沿原路找回包。   先看拓扑 图中双线表示两条物理线组成一个 Eth-Trunk，虚线表示无线关联。ET 是 Eth-Trunk 的缩写，V 表示 VLAN。原方案用两台核心堆叠，这次在 eNSP 里用一台 S5700 模拟逻辑核心。断一根成员线可以测链路冗余，关掉这台核心，整个园区都会断。 三台 Router 分别模拟 Internet、ISP1、ISP2。Internet 的 LoopBack0 配 8.8.8.8/32，在实验里 ping 它只说明到达了模拟外网。企业出口用 AR3260，加...</div></div></div></a><a class="pagination-related" href="/2026/11/29/2026-11-29-network-lab-homework/" title="实验7综合实验作业解析"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-29-network-lab-homework-topology.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="info-item-2">实验7综合实验作业解析</div></div><div class="info-2"><div class="info-item-1">这个页面用来持续整理网络实验作业。以后有新的作业，会在本页按题目追加，原来的解析和链接保留，方便放在一起查。 先做下面这道全网互通题：三台路由器连成一条线，每台路由器下面接一台交换机，再接两台PC。线不多，但要同时满足“六个不同网段”“网关在路由器上”和“设备也能互相ping”，单靠给接口配IP还不够。   三路由器与六终端互通实验要求与拓扑 图 1 三路由器与六终端互通拓扑  图中有三个接入区域：AR1负责PC1、PC2，AR2负责PC3、PC4，AR3负责PC5、PC6。AR1与AR3没有直接连线，跨两端的报文必须经过AR2。 题目要求做到三件事：  六台PC分别处在不同网段，默认网关配置在对应路由器上。 每台交换机与上方路由器互联，两个PC都能通过这条上联访问自己的网关。 任意一台PC、路由器或交换机，都能ping通其他设备和PC的已配置IP地址。  这里把交换机也算进验收对象。 交换机只完成二层转发时，没有可供ping的管理IP；因此还要补一个管理地址，并让它知道怎样返回远端网段。 说明：原图给出了接线和六个网段，没有给掩码、PC主机地址、网关、VLAN及路由器互联地址。...</div></div></div></a><a class="pagination-related" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-20-office.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-14</div><div class="info-item-2">数通20：无线网络配置</div></div><div class="info-2"><div class="info-item-1">给办公室装好 AP，控制器上显示在线，手机也搜到了 Wi-Fi，输入密码后却一直停在“正在获取 IP 地址”。这时先别急着重配 AP。沿着手机发出的第一份 DHCP 请求找一遍，往往能看出是哪段链路少放了一个 VLAN。 下面做两套独立实验。办公网把用户报文送到无线控制器 AC 再转发，校园网让 AP 直接把报文交给交换机。两套网络里的 AC 都是旁挂的，交换机要放行的 VLAN 却不同。   WLAN工作流程预览把 无线局域网概述 里的设备接起来后，可以分三次验收。 表 1 从AP上电到终端可用     阶段 谁在做什么 通过的依据    建立 CAPWAP AP 取得管理地址，发现 AC 并申请加入 AC 上对应 AP 的 State 为 nor   下发无线业务 AC 下发射频和虚拟接入点（VAP）参数 指定 AP、射频和 SSID 对应的 Status 为 ON   终端接入与转发 无线终端 STA 关联、认证、取得业务地址并访问目标 终端记录、地址、网关和实际业务测试均符合规划   前两行通过，仍要查第三行。比如 AP 从 VLAN 100 拿到了管理地址，手机却要从 ...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-21-wlan-roaming/" title="数通21：无线漫游与认证"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通21：无线漫游与认证</div></div><div class="info-2"><div class="info-item-1">手机连着办公室的 Wi-Fi，从工位走到会议室，视频通话一直没断。查看控制器，手机已经从 AP1 切到了 AP2。奇怪的是，旁边刚连上 AP2 的同事拿到了 192.168.2 网段的地址，你的手机却还在用 192.168.1 网段的地址。 两台手机连着同一个 AP，为什么网关还能不同？先看它们第一次从哪里接入，再沿着一份发往网关的报文找答案。   无线漫游基本概述终端换了接入点，哪些信息要保留无线终端（STA）在不同 AP 的覆盖范围之间移动，切换关联的接入点，同时尽量保持现有业务连续，这个过程叫无线漫游。网络需要缩短重新认证的时间，延续已有的授权，并在跨网段移动时维持原来的 IP 地址和可用的转发路径。 例如 AP1 在信道 1、AP2 在信道 6，两台都发布 Huawei。手机走进两边都能收到信号的区域，就有机会在旧链路断开前选到新 AP。这里需要重叠的是无线覆盖范围。两个 AP 可以工作在互不重叠的信道上。 实际切换时机还取决于终端的选网策略。有的手机会一直连着较远的 AP。走到 AP2 旁边就开始记录“漫游后”的结果，很容易把一次根本没切换的测试当成成功。 部署前核对哪...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通22：无线高级特性</div></div><div class="info-2"><div class="info-item-1">上午九点，报告厅陆续坐满。前几排的同学已经能上网，后面进来的人也能连上 Hall，却一直停在“正在获取 IP 地址”。管理员查了两眼，发现 VLAN 100 的租约发完了，旁边 VLAN 101 还有一大半空着。 有人提议再装一台 AP。新 AP 接上线，拿到了管理地址，控制器上却找不到它。 两次都能看到 DHCP 的影子，排查方向却不同。第一次要看手机被分到了哪个业务 VLAN，第二次要看 DHCP 回给 AP 的报文里有没有告诉它去哪里找 AC。等两件事都处理好，还有一个问题要在开会前想清楚。主 AC 如果突然下线，谁来接管这些 AP 和已经入网的用户？   VLAN Pool同一个无线名称怎样用上多个网段一个 VAP 固定使用 VLAN 100 时，再加 AP 也不会给这个网段多出一个可用地址。扩大子网能增加地址数量，同时也扩大了广播域。报告厅这种人流集中的场所，可以让一个 SSID 对应多个较小的业务 VLAN。 VLAN Pool 把一组 VLAN 放进池里。用户上线时，设备先按算法给用户选 VLAN，随后 DHCP 服务器从对应的地址池分配 IP。假设第一台手机进入 ...</div></div></div></a><a class="pagination-related" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-22</div><div class="info-item-2">数通第二阶段01：动态路由基础</div></div><div class="info-2"><div class="info-item-1">这是数通第二阶段第 2 课。先看一张有两条路径的网络。 从 R1 到 R3，上下两条路都要经过一台中间路由器。上面经过 R2，下面经过 R4。平时流量走下面，拔掉 R1 到 R4 的网线，过了一会儿，流量又能从上面过去。 谁发现链路断了？谁算出新路线？下一份报文到达 R1 时，它还要再算一遍吗？ 这三个问题，分别要看路由协议、路由表和转发表。先跟着一份报文走，再回头看路由器怎样把路选出来。   IP路由基础IP报文转发流程 图 1 PC1 发往 PC2 的报文沿红色路径逐跳转发  PC1 的地址是 192.168.1.1&#x2F;24，PC2 是 192.168.2.1&#x2F;24。PC1 用自己的掩码判断出目标不在本地网段，于是把以太网帧交给默认网关。此时帧的目的 MAC 是网关的 MAC，IP 报文的目的地址仍是 192.168.2.1。 第一台路由器从 GE0&#x2F;0&#x2F;0 收到帧，去掉二层封装，用目的 IP 查询转发表。图 1 中选中的出接口是 GE0&#x2F;0&#x2F;1。路由器将 TTL 减一，更新 IPv4 首部校验和，取得下一跳的 MAC...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">48</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">10</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#NAT%E6%8A%80%E6%9C%AF%E6%A6%82%E8%BF%B0"><span class="toc-number">1.</span> <span class="toc-text">NAT技术概述</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%90%8C%E5%9C%B0%E6%96%B9%E9%83%BD%E8%83%BD%E7%94%A8%E5%90%8C%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80"><span class="toc-number">1.1.</span> <span class="toc-text">为什么不同地方都能用同一个地址</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%80%E6%AC%A1%E7%BD%91%E9%A1%B5%E8%AE%BF%E9%97%AE%E7%BB%8F%E8%BF%87%E5%87%BA%E5%8F%A3%E4%B8%A4%E6%AC%A1"><span class="toc-number">1.2.</span> <span class="toc-text">一次网页访问经过出口两次</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%9D%99%E6%80%81NAT"><span class="toc-number">2.</span> <span class="toc-text">静态NAT</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%BB%99%E4%B8%80%E5%8F%B0%E4%B8%BB%E6%9C%BA%E5%9B%BA%E5%AE%9A%E4%B8%80%E4%B8%AA%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80"><span class="toc-number">2.1.</span> <span class="toc-text">给一台主机固定一个公网地址</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8E%A5%E5%8F%A3%E9%85%8D%E7%BD%AE%E5%92%8C%E5%85%A8%E5%B1%80%E9%85%8D%E7%BD%AE"><span class="toc-number">2.2.</span> <span class="toc-text">接口配置和全局配置</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8A%A8%E6%80%81NAT"><span class="toc-number">3.</span> <span class="toc-text">动态NAT</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E8%83%BD%E7%BB%99%E4%B8%8B%E4%B8%80%E5%8F%B0%E7%94%B5%E8%84%91%E7%94%A8"><span class="toc-number">3.1.</span> <span class="toc-text">公网地址什么时候能给下一台电脑用</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8F%AA%E6%8D%A2%E5%9C%B0%E5%9D%80%E7%9A%84%E9%85%8D%E7%BD%AE"><span class="toc-number">3.2.</span> <span class="toc-text">只换地址的配置</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#NAPT%E4%B8%8EEasy-IP"><span class="toc-number">4.</span> <span class="toc-text">NAPT与Easy IP</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%90%8C%E4%B8%80%E4%B8%AA%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E6%80%8E%E6%A0%B7%E5%8C%BA%E5%88%86%E4%B8%A4%E5%8F%B0%E7%94%B5%E8%84%91"><span class="toc-number">4.1.</span> <span class="toc-text">同一个公网地址怎样区分两台电脑</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E5%87%BA%E5%8F%A3%E5%9C%B0%E5%9D%80%E6%80%8E%E4%B9%88%E5%8A%9E"><span class="toc-number">4.2.</span> <span class="toc-text">只有一个出口地址怎么办</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%80%8E%E4%B9%88%E7%9C%8B%E8%A7%84%E5%88%99%E3%80%81%E6%98%A0%E5%B0%84%E5%92%8C%E4%BC%9A%E8%AF%9D"><span class="toc-number">4.3.</span> <span class="toc-text">怎么看规则、映射和会话</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#NAT-Server"><span class="toc-number">5.</span> <span class="toc-text">NAT Server</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%A9%E5%AE%A2%E6%88%B7%E4%B8%BB%E5%8A%A8%E8%AE%BF%E9%97%AE%E5%86%85%E7%BD%91%E7%BD%91%E7%AB%99"><span class="toc-number">5.1.</span> <span class="toc-text">让客户主动访问内网网站</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%80%8E%E6%A0%B7%E7%A1%AE%E8%AE%A4%E5%8F%91%E5%B8%83%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%AA%E6%9C%8D%E5%8A%A1"><span class="toc-number">5.2.</span> <span class="toc-text">怎样确认发布的是哪个服务</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%85%8D%E7%BD%AE%E6%A1%88%E4%BE%8B"><span class="toc-number">6.</span> <span class="toc-text">配置案例</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E6%8E%A5%E7%BA%BF%E4%B8%8E%E5%9C%B0%E5%9D%80%E8%A7%84%E5%88%92"><span class="toc-number">6.1.</span> <span class="toc-text">实验接线与地址规划</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%89%E5%8F%B0%E8%AE%BE%E5%A4%87%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">6.2.</span> <span class="toc-text">三台设备完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%91%98%E5%B7%A5%E7%94%B5%E8%84%91%E6%80%8E%E6%A0%B7%E8%87%AA%E5%8A%A8%E8%8E%B7%E5%8F%96%E5%9C%B0%E5%9D%80"><span class="toc-number">6.3.</span> <span class="toc-text">员工电脑怎样自动获取地址</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#CE1%E6%80%8E%E6%A0%B7%E7%94%A8%E5%9C%B0%E5%9D%80%E6%B1%A0%E5%81%9ANAPT"><span class="toc-number">6.4.</span> <span class="toc-text">CE1怎样用地址池做NAPT</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%90%AF%E5%8A%A8%E6%9C%8D%E5%8A%A1%E4%B8%8E%E9%AA%8C%E8%AF%81%E8%AE%BF%E9%97%AE"><span class="toc-number">6.5.</span> <span class="toc-text">启动服务与验证访问</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8A%93%E5%8C%85%E4%B8%8E%E4%BC%9A%E8%AF%9D%E6%A0%B8%E5%AF%B9"><span class="toc-number">6.6.</span> <span class="toc-text">抓包与会话核对</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%91%98%E5%B7%A5%E8%83%BD%E4%B8%8A%E7%BD%91%EF%BC%8C%E5%AE%A2%E6%88%B7%E5%8D%B4%E6%89%93%E4%B8%8D%E5%BC%80%E7%BD%91%E7%AB%99"><span class="toc-number">6.7.</span> <span class="toc-text">员工能上网，客户却打不开网站</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E5%AE%B6%E4%BC%81%E4%B8%9A%E7%9A%84%E5%91%98%E5%B7%A5%E8%83%BD%E7%9B%B4%E6%8E%A5%E4%BA%92%E8%AE%BF%E5%90%97"><span class="toc-number">6.8.</span> <span class="toc-text">两家企业的员工能直接互访吗</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE"><span class="toc-number">7.</span> <span class="toc-text">重点回顾</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%9D%A2%E8%AF%95%E9%97%AE%E9%A2%98"><span class="toc-number">8.</span> <span class="toc-text">面试问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%80%E5%8F%B0%E7%94%B5%E8%84%91%E8%83%BD%E4%B8%8A%E7%BD%91%EF%BC%8C%E8%83%BD%E8%AF%81%E6%98%8ENAT%E9%85%8D%E7%BD%AE%E6%AD%A3%E7%A1%AE%E5%90%97%EF%BC%9F"><span class="toc-number">8.1.</span> <span class="toc-text">一台电脑能上网，能证明NAT配置正确吗？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8A%A8%E6%80%81NAT%E5%92%8CNAPT%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E5%8C%BA%E5%88%AB%E6%98%AF%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="toc-number">8.2.</span> <span class="toc-text">动态NAT和NAPT最直接的区别是什么？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%AC%E5%8F%B8%E7%94%B3%E8%AF%B7%E4%BA%86%E5%85%AD%E4%B8%AA%E5%8F%AF%E7%94%A8%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%BD%A0%E4%BC%9A%E6%80%8E%E4%B9%88%E5%88%86%EF%BC%9F"><span class="toc-number">8.3.</span> <span class="toc-text">公司申请了六个可用地址，你会怎么分？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%86%85%E7%BD%91%E7%BD%91%E7%AB%99%E8%83%BD%E6%89%93%E5%BC%80%EF%BC%8C%E5%A4%96%E7%BD%91%E6%89%93%E4%B8%8D%E5%BC%80%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E8%A6%81%E6%9F%A5%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%BD%91%E5%85%B3%EF%BC%9F"><span class="toc-number">8.4.</span> <span class="toc-text">内网网站能打开，外网打不开，为什么还要查服务器网关？</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/" title="数通第二阶段02：OSPF原理"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通第二阶段02：OSPF原理"/></a><div class="content"><a class="title" href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/" title="数通第二阶段02：OSPF原理">数通第二阶段02：OSPF原理</a><time datetime="2026-12-23T10:50:00.000Z" title="发表于 2026-12-23 10:50:00">2026-12-23</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通第二阶段01：动态路由基础"/></a><div class="content"><a class="title" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础">数通第二阶段01：动态路由基础</a><time datetime="2026-12-22T10:30:00.000Z" title="发表于 2026-12-22 10:30:00">2026-12-22</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="中小企业网双出口实验"/></a><div class="content"><a class="title" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验">中小企业网双出口实验</a><time datetime="2026-12-18T15:56:00.000Z" title="发表于 2026-12-18 15:56:00">2026-12-18</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通23：NAT地址转换"/></a><div class="content"><a class="title" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换">数通23：NAT地址转换</a><time datetime="2026-12-16T16:30:00.000Z" title="发表于 2026-12-16 16:30:00">2026-12-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通22：无线高级特性"/></a><div class="content"><a class="title" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性">数通22：无线高级特性</a><time datetime="2026-12-15T10:30:00.000Z" title="发表于 2026-12-15 10:30:00">2026-12-15</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>

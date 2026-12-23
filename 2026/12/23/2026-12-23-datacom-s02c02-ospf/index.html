@@ -1,0 +1,885 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>数通第二阶段02：OSPF原理 | Ghib6</title><meta name="author" content="XBY"><meta name="copyright" content="XBY"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="ffffff"><meta name="description" content="从一份 Hello 看懂 OSPF 的五种报文和七个常见状态，再用五台路由器验证 DR 选举、LSDB 同步和两条 Cost 为 49 的等价路径。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="数通第二阶段02：OSPF原理">
+<meta property="og:url" content="https://www.ghib6.com/2026/12/23/2026-12-23-datacom-s02c02-ospf/index.html">
+<meta property="og:site_name" content="Ghib6">
+<meta property="og:description" content="从一份 Hello 看懂 OSPF 的五种报文和七个常见状态，再用五台路由器验证 DR 选举、LSDB 同步和两条 Cost 为 49 的等价路径。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png">
+<meta property="article:published_time" content="2026-12-23T10:50:00.000Z">
+<meta property="article:modified_time" content="2026-12-23T03:01:23.742Z">
+<meta property="article:author" content="XBY">
+<meta property="article:tag" content="OSPF">
+<meta property="article:tag" content="eNSP">
+<meta property="article:tag" content="动态路由">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "数通第二阶段02：OSPF原理",
+  "url": "https://www.ghib6.com/2026/12/23/2026-12-23-datacom-s02c02-ospf/",
+  "image": "https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png",
+  "datePublished": "2026-12-23T10:50:00.000Z",
+  "dateModified": "2026-12-23T03:01:23.742Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "XBY",
+      "url": "https://www.ghib6.com"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/moon.jpg"><link rel="canonical" href="https://www.ghib6.com/2026/12/23/2026-12-23-datacom-s02c02-ospf/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.css" media="print" onload="this.media='all'"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!true && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', 'ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const hour = new Date().getHours()
+          const isNight = hour <= 6 || hour >= 18
+          if (theme === undefined) isNight ? activateDarkMode() : activateLightMode()
+          else theme === 'light' ? activateLightMode() : activateDarkMode()
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":true,"top_n_per_article":1,"unescape":false,"pagination":{"enable":true,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简"},
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: true,
+    post: true
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: {"chs_to_cht":"已切换为繁体中文","cht_to_chs":"已切换为简体中文","day_to_night":"已切换为深色模式","night_to_day":"已切换为浅色模式","bgLight":"#49b1f5","bgDark":"#1f1f1f","position":"top-right"},
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: true,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '数通第二阶段02：OSPF原理',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><link rel="stylesheet" href="/css/custom.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="/css/custom.css"><link rel="stylesheet" href="/css/universe.css"><link rel="stylesheet" href="/css/progress_bar.css" media="defer" onload="this.media='all'"><!-- hexo injector head_end start --><link rel="stylesheet" href="/css/pet-assistant.css?v=20261127-stream"><link rel="stylesheet" href="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/clock.min.css" /><link rel="stylesheet" href="/css/footer-runtime.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/font-awesome-animation.min.css" media="defer" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/tag_plugins.css" media="defer" onload="this.media='all'"><script src="https://npm.elemecdn.com/hexo-butterfly-tag-plugins-plus@latest/lib/assets/carousel-touch.js"></script><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/animate.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.css" media="print" onload="this.media='all'"><!-- hexo injector head_end end --><meta name="generator" content="Hexo 8.0.0"></head><body><div id="web_bg" style="background-image: url(https://picbed.ghib6.com/img/15.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">48</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">10</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">Ghib6</span></a><a class="nav-page-title" href="/"><span class="site-name">数通第二阶段02：OSPF原理</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fa fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fa fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fa fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fa fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><span class="site-page group hide"><i class="fa-fw fa fa-list"></i><span> 列表</span><i class="fas fa-chevron-down"></i></span><ul class="menus_item_child"><li><a class="site-page child" href="/music/"><i class="fa-fw fa fa-music"></i><span> 音乐</span></a></li><li><a class="site-page child" href="/movies/"><i class="fa-fw fa fa-video"></i><span> 电影</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://graph.ghib6.com/"><i class="fa-fw fa fa-project-diagram"></i><span> 思维导图</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="/comments/"><i class="fa-fw fa fa-envelope-open"></i><span> 留言板</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fa fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">数通第二阶段02：OSPF原理</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-23T10:50:00.000Z" title="发表于 2026-12-23 10:50:00">2026-12-23</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-23T03:01:23.742Z" title="更新于 2026-12-23 03:01:23">2026-12-23</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%95%B0%E9%80%9A%E7%AC%AC%E4%BA%8C%E9%98%B6%E6%AE%B5/">数通第二阶段</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-wordcount"><i class="far fa-file-word fa-fw post-meta-icon"></i><span class="post-meta-label">总字数:</span><span class="word-count">6.4k</span><span class="post-meta-separator">|</span><i class="far fa-clock fa-fw post-meta-icon"></i><span class="post-meta-label">阅读时长:</span><span>23分钟</span></span><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span><span class="post-meta-separator">|</span><span class="post-meta-commentcount"><i class="far fa-comments fa-fw post-meta-icon"></i><span class="post-meta-label">评论数:</span><a href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/#post-comment"><span id="twikoo-count"><i class="fa-solid fa-spinner fa-spin"></i></span></a></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><div id="post-outdate-notice" data="{&quot;limitDay&quot;:365,&quot;messagePrev&quot;:&quot;It has been&quot;,&quot;messageNext&quot;:&quot;days since the last update, the content of the article may be outdated.&quot;,&quot;postUpdate&quot;:&quot;2026-12-23 03:01:23&quot;}" hidden></div><p>在 R2 上敲下 <code>display ospf peer</code>，能看到四个邻居，状态全是 Full。再看接口，R2 在一条链路上是 DR，在另一条上是 DROther，到了串口，DR 和 BDR 又都显示 None。</p>
+<p>同一台路由器怎么会有三种结果？更有意思的是，R2 到 10.0.13.0&#x2F;24 居然有两个下一跳，开销还都是 49。读完这一篇，我们就能对着拓扑把这两个 49 算出来。</p>
+<span id="more"></span>
+
+<h2 id="OSPF基础概述"><a href="#OSPF基础概述" class="headerlink" title="OSPF基础概述"></a>OSPF基础概述</h2><h3 id="园区里哪些设备需要运行OSPF"><a href="#园区里哪些设备需要运行OSPF" class="headerlink" title="园区里哪些设备需要运行OSPF"></a>园区里哪些设备需要运行OSPF</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png" alt="办公楼汇聚交换机与核心交换机之间运行 OSPF"></p>
+<p style="text-align: center;"><small>图 1 办公楼汇聚交换机与核心交换机之间运行 OSPF</small></p>
+
+<p>图 1 里有三栋办公楼。假设办公楼 3 新增一个业务网段，其他楼的员工也要访问它。用静态路由时，管理员要检查哪些设备缺少去程或回程路由。楼越多，链路变化时需要核对的地方也越多。</p>
+<p>OSPF（Open Shortest Path First，开放式最短路径优先）是 IETF 定义的链路状态内部网关协议。核心和汇聚设备交换链路状态信息，各自计算路径。链路变化后，设备可以重新计算并收敛。代价是需要维护邻居、数据库并消耗计算资源。本文讨论 IPv4 下的 OSPFv2，IPv6 场景常用 OSPFv3。</p>
+<h3 id="Router-ID和区域"><a href="#Router-ID和区域" class="headerlink" title="Router ID和区域"></a>Router ID和区域</h3><p>如果 R2 从三个接口发送 Hello，对端怎样知道这些报文来自同一台路由器？看 OSPF 首部里的 Router ID。它是一个 32 位标识，写法和 IPv4 地址一样，在同一 OSPF 路由域内应保持唯一。</p>
+<p>以本例的华为路由器为例，优先使用进程手动指定的 Router ID。自动选择时，通常先看 LoopBack 接口中最大的 IP，没有合适的环回地址再看活动物理接口中最大的 IP。实验里直接指定 R2 为 10.0.2.2，便于对照邻居表。<strong>写了 Router ID 并不会自动创建同地址的接口或路由。</strong></p>
+<p>Area 用来把 OSPF 网络划分为逻辑区域。区域号也是 32 位，Area 1 和 Area 0.0.0.1 是同一个区域。本文五台路由器的互联接口都加入骨干区域 0。两端互联接口的区域必须对应，进程号只在本机有意义。</p>
+<h3 id="Cost怎样累加"><a href="#Cost怎样累加" class="headerlink" title="Cost怎样累加"></a>Cost怎样累加</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-cost.png" alt="从 R3 到 R1 的环回地址，沿途开销依次为 64、1、0"></p>
+<p style="text-align: center;"><small>图 2 从 R3 到 R1 的环回地址，沿途开销依次为 64、1、0</small></p>
+
+<p>先从图 2 的右边往左读。R3 把报文送往 R2，自己的串口开销为 64。R2 再从以太网口送到 R1，开销为 1。R1 发布的环回地址 10.0.1.1&#x2F;32 在这个例子里开销为 0。合计 <strong>64 + 1 + 0 &#x3D; 65</strong>。同一条链路只算发送方向的出接口，不能把对端收包的接口也加一次。</p>
+<p style="text-align: center;"><small>表 1 使用 100 Mbit/s 参考带宽时的接口开销示例</small></p>
+
+<table>
+<thead>
+<tr>
+<th>接口</th>
+<th>带宽</th>
+<th>计算</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>FE</td>
+<td>100 Mbit&#x2F;s</td>
+<td>100 ÷ 100</td>
+<td>1</td>
+</tr>
+<tr>
+<td>GE</td>
+<td>1000 Mbit&#x2F;s</td>
+<td>100 ÷ 1000，按最小值取 1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Serial</td>
+<td>1.544 Mbit&#x2F;s</td>
+<td>100 ÷ 1.544，取整数部分</td>
+<td>64</td>
+</tr>
+</tbody></table>
+<p>这就解释了为什么把百兆链路升级到千兆，OSPF 可能仍然选原路。按这里的参考带宽，两者都是 1。希望区分高速链路时，可以统一规划参考带宽，也可以直接调整接口 Cost。后面五台设备的串口开销是 48，和图 2 属于两个不同的例子。</p>
+<h3 id="邻居表、LSDB和协议路由表"><a href="#邻居表、LSDB和协议路由表" class="headerlink" title="邻居表、LSDB和协议路由表"></a>邻居表、LSDB和协议路由表</h3><p>假设 R1 和 R2 用 10.0.12.1&#x2F;30、10.0.12.2&#x2F;30 互联，Router ID 分别为 10.0.1.1、10.0.2.2。登录 R1，按下面的顺序查三张表。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">邻居表</button><button type="button" class="tab">链路状态数据库</button><button type="button" class="tab">协议路由表</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">display ospf peer</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">display ospf lsdb</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">display ospf routing</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p><strong>邻居表看对端。</strong> Router ID 为 10.0.2.2，Address 为 10.0.12.2，前者标识 R2，后者才是链路上和 R1 通信的接口地址。State 显示 Full 说明邻接已完成同步。Dead timer 是剩余等待时间，收到有效 Hello 后会刷新。</p>
+<p><strong>LSDB 看通告。</strong> 数据库保存本机产生和从邻居收到的 LSA。先看 Type、Link State ID 和 AdvRouter，确认是哪一条通告、由谁产生。收到一份 R2 转发的 LSA，原通告者也可能是 R3。Sequence 用来比较版本，Age 表示老化时间，Len 表示长度。</p>
+<p><strong>协议路由表看结果。</strong> 例如 R2 另有一个已发布的 10.0.2.2&#x2F;32 环回口，R1 可以经 10.0.12.2 到达它。查看 Destination、Cost、Type、NextHop、AdvRouter 和 Area，再用 <code>display ip routing-table</code> 核实最终生效的路由。这个双机示例用了 &#x2F;30，后面的综合实验统一用 &#x2F;24。</p>
+<h3 id="五种报文和公共首部"><a href="#五种报文和公共首部" class="headerlink" title="五种报文和公共首部"></a>五种报文和公共首部</h3><p>OSPFv2 报文直接封装在 IP 里，IP 首部的协议号是 <strong>89</strong>。抓包时可以用 <code>ip.proto == 89</code> 或 <code>ospf</code> 过滤。公共首部包括版本、类型、报文长度、Router ID、Area ID、校验和、认证类型和认证信息。先根据 Type 确认报文用途，再展开后面的数据部分。</p>
+<p style="text-align: center;"><small>表 2 OSPFv2 五种报文</small></p>
+
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>报文</th>
+<th>收到后能知道什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Hello</td>
+<td>对端还在，是否已经看到我，当前 DR 和 BDR 是谁</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Database Description（DD 或 DBD）</td>
+<td>对端有哪些 LSA，版本如何</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Link State Request（LSR）</td>
+<td>对端缺少哪些 LSA，需要我提供详情</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Link State Update（LSU）</td>
+<td>一条或多条完整 LSA，可用于回应请求或主动泛洪变化</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Link State Acknowledgment（LSAck）</td>
+<td>哪些 LSA 已收到确认</td>
+</tr>
+</tbody></table>
+<p>LSA 是描述链路状态的信息单元。DD 可以携带 LSA 头部，LSU 可以装入多条完整 LSA，LSAck 又通过 LSA 头部逐条确认。把 LSA 和 LSU 分开理解，后面的抓包就好读了。</p>
+<h2 id="OSPF工作原理"><a href="#OSPF工作原理" class="headerlink" title="OSPF工作原理"></a>OSPF工作原理</h2><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-steps.png" alt="双方先交换信息完成同步，再各自在本地计算路由"></p>
+<p style="text-align: center;"><small>图 3 双方先交换信息完成同步，再各自在本地计算路由</small></p>
+
+<p>图 3 的前四步需要双方配合。先发现邻居，再协商 DD 主从，接着交换数据库摘要，最后补齐缺失的 LSA。到了第五步，各自以自己为根计算最短路径。</p>
+<h3 id="Hello怎样建立双向邻居"><a href="#Hello怎样建立双向邻居" class="headerlink" title="Hello怎样建立双向邻居"></a>Hello怎样建立双向邻居</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-hello.png" alt="站在 R1 一侧观察 Down、Init 和 2-Way"></p>
+<p style="text-align: center;"><small>图 4 站在 R1 一侧观察 Down、Init 和 2-Way</small></p>
+
+<p>广播型以太网上，Hello 通常发往 224.0.0.5。图 4 右边是 R1，读箭头时要看清楚谁收到了谁的报文。</p>
+<ol>
+<li><strong>Down</strong> 阶段，R1 还没有收到 R2 的有效 Hello。</li>
+<li><strong>Init</strong> 阶段，R1 已经听见 R2，但 R2 发来的 Neighbor 列表里没有 10.0.1.1。R1 还不能确认自己的 Hello 是否到达 R2。</li>
+<li><strong>2-Way</strong> 阶段，R1 在 R2 发来的列表里看到了自己的 Router ID 10.0.1.1，双向通信成立。此时再根据网络类型和双方角色决定是否继续建立邻接。</li>
+</ol>
+<p style="text-align: center;"><small>表 3 读 Hello 报文时常用的字段</small></p>
+
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>读法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Network Mask</td>
+<td>发送接口的掩码，广播网中核对两端是否一致</td>
+</tr>
+<tr>
+<td>Hello Interval</td>
+<td>发送间隔，实验以太网与 PPP 接口均为 10 秒</td>
+</tr>
+<tr>
+<td>Router Dead Interval</td>
+<td>实验为 40 秒，超时仍未收到有效 Hello 就判邻居失效</td>
+</tr>
+<tr>
+<td>Neighbor</td>
+<td>最近听到的邻居 Router ID 列表，判断双向通信的关键</td>
+</tr>
+<tr>
+<td>Router Priority</td>
+<td>接口选举优先级，默认 1，设为 0 取消候选资格</td>
+</tr>
+<tr>
+<td>Designated Router、Backup Designated Router</td>
+<td>当前 DR、BDR 在该网段的接口 IP</td>
+</tr>
+<tr>
+<td>Options</td>
+<td>E 位涉及外部路由能力，MC 位涉及组播扩展，N&#x2F;P 位在 NSSA 相关场景中按报文上下文解释</td>
+</tr>
+</tbody></table>
+<h3 id="DD怎样协商主从和交换摘要"><a href="#DD怎样协商主从和交换摘要" class="headerlink" title="DD怎样协商主从和交换摘要"></a>DD怎样协商主从和交换摘要</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-dd.png" alt="R2 的 Router ID 较大，双方采用 R2 提出的序列号 Y"></p>
+<p style="text-align: center;"><small>图 5 R2 的 Router ID 较大，双方采用 R2 提出的序列号 Y</small></p>
+
+<p>进入 <strong>ExStart</strong> 后，双方先发不带 LSA 摘要的初始 DD。第一轮可能两边都认为自己是 Master。R2 的 10.0.2.2 大于 R1 的 10.0.1.1，协商后由 R2 当 Master，R1 用 R2 提出的 Y 回复。进入 <strong>Exchange</strong> 后，双方用 DD 交换摘要，R2 推进序列号，R1 用对应序列号响应。</p>
+<ul>
+<li><strong>I（Init）</strong> 置 1 表示初始化协商。进入正常摘要交换后置 0。</li>
+<li><strong>M（More）</strong> 置 1 表示发送方后面还有 DD。某一方置 0，只说明它这一侧已经发完。</li>
+<li><strong>MS（Master&#x2F;Slave）</strong> 置 1 表示发送方以 Master 身份发送。主从只决定这一次数据库交换的节奏。</li>
+<li><strong>DD sequence number</strong> 用来对应报文与响应，识别重复或乱序的 DD。LSA 本身另有序列号。</li>
+<li><strong>Interface MTU 和 Options</strong> 分别描述接口能够承载的报文大小和协议能力。</li>
+</ul>
+<p>如果邻居反复卡在 ExStart 或 Exchange，检查双方的 MTU、Router ID 和 DD 重传。按 <a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc2328.html#section-10.6">OSPFv2 规范第 10.6 节</a>，接收端会关注对方通告的 MTU 是否超过本端能接收的大小。部分华为镜像默认不检查 DD 的 MTU，邻居表中可能显示 0。此时要另查真实接口 MTU。</p>
+<h3 id="从Loading到Full"><a href="#从Loading到Full" class="headerlink" title="从Loading到Full"></a>从Loading到Full</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-full.png" alt="R1 请求缺少的 LSA，R2 返回详情，R1 发送确认"></p>
+<p style="text-align: center;"><small>图 6 R1 请求缺少的 LSA，R2 返回详情，R1 发送确认</small></p>
+
+<p>在 Exchange 中，R1 对照摘要发现某条 LSA 本地没有，或本地版本较旧，就把它放入请求列表。交换结束后还有待请求项，进入 <strong>Loading</strong>。R1 发 LSR，R2 用 LSU 送回详情，R1 接收后更新数据库，并按确认机制回应。</p>
+<p>请求列表清空后进入 <strong>Full</strong>，双方完成这次数据库同步。如果交换完摘要就发现没有缺项，可以直接从 Exchange 进入 Full。抓包时没有看到 LSR，也有可能是双方已经拥有相同版本。</p>
+<div class="note info simple"><p>常见七个状态依次是 Down、Init、2-Way、ExStart、Exchange、Loading、Full。NBMA 中还可能见到 Attempt。Full 表示这对邻居已完成同步，后续仍会交互 Hello，拓扑变化时还会继续泛洪新的 LSA。</p>
+</div>
+
+<h2 id="OSPF网络类型"><a href="#OSPF网络类型" class="headerlink" title="OSPF网络类型"></a>OSPF网络类型</h2><h3 id="四种网络类型怎样区分"><a href="#四种网络类型怎样区分" class="headerlink" title="四种网络类型怎样区分"></a>四种网络类型怎样区分</h3><p>网络类型是接口属性，影响邻居发现、报文发送方式和 DR 选举。两台路由器拿一根网线直连，物理上只有两端，OSPF 默认仍可能按广播网络处理。</p>
+<p style="text-align: center;"><small>表 4 不同网络类型对比</small></p>
+
+<table>
+<thead>
+<tr>
+<th>网络类型</th>
+<th>常见链路层协议或场景</th>
+<th>选举 DR</th>
+<th>邻接关系</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>P2P</td>
+<td>PPP、HDLC 点到点链路，常用组播</td>
+<td>否</td>
+<td>与对端建立邻接</td>
+</tr>
+<tr>
+<td>Broadcast（BMA）</td>
+<td>以太网，使用组播和单播</td>
+<td>是</td>
+<td>DR、BDR 与其他路由器建立邻接，两个 DROther 之间保持邻居</td>
+</tr>
+<tr>
+<td>NBMA</td>
+<td>传统帧中继等非广播多路访问网络，通常指定邻居并单播</td>
+<td>是</td>
+<td>与广播网络相同，需保证 DR、BDR 的可达性</td>
+</tr>
+<tr>
+<td>P2MP</td>
+<td>手动指定，把多点网络看成多条点到点连接</td>
+<td>否</td>
+<td>与直接可达的邻居分别建立邻接</td>
+</tr>
+</tbody></table>
+<p>只有两端的以太网链路可以按设计把两侧都改为 P2P。共享交换机上连了三台路由器，就保留 Broadcast。类型配置不一致时，有时能看到邻居，却算不出预期路由，检查时要对照两端的接口信息。</p>
+<h3 id="多路访问网络为什么需要DR"><a href="#多路访问网络为什么需要DR" class="headerlink" title="多路访问网络为什么需要DR"></a>多路访问网络为什么需要DR</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-dr.png" alt="蓝色实线代表完整邻接，虚线代表普通邻居关系"></p>
+<p style="text-align: center;"><small>图 7 蓝色实线代表完整邻接，虚线代表普通邻居关系</small></p>
+
+<p>五台路由器都接入同一个广播网段，若任意两台都建立邻接，就有 5 × 4 ÷ 2 &#x3D; 10 对。设备越多，数据库同步和重复泛洪的工作就越多。</p>
+<p>选出指定路由器 DR 和备用指定路由器 BDR 后，DR 与另外四台建立邻接，BDR 再与三个 DROther 建立邻接，总共 7 对。剩下三个 DROther 之间有 3 对邻居，稳定停在 2-Way。DR 负责协调这个网段的泛洪，BDR 在 DR 失效后接替。普通业务报文仍按各自的转发表走。</p>
+<h3 id="优先级更高的R4为什么没当选"><a href="#优先级更高的R4为什么没当选" class="headerlink" title="优先级更高的R4为什么没当选"></a>优先级更高的R4为什么没当选</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-vote.png" alt="R1 和 R3 已当选，R4 带着更高的优先级加入"></p>
+<p style="text-align: center;"><small>图 8 R1 和 R3 已当选，R4 带着更高的优先级加入</small></p>
+
+<p>选举按接口、按网段进行。优先级范围 0～255，默认 1，数值大者优先。优先级相同再比较 Router ID，大者优先。优先级 0 的接口不参加 DR 和 BDR 选举。</p>
+<p>图 8 中 R1 为 100、R3 为 95，R2 为 0。前三台一起完成选举，R1 成为 DR，R3 成为 BDR。后来加入的 R4 虽然有 200，也不能抢走已有角色。若此时 R1 失效，现任 BDR R3 先接任 DR，R4 才有机会当选新的 BDR。</p>
+<p><strong>四台接口的优先级全设成 0，OSPF 还能正常工作吗？</strong> 在图 8 的广播网段上，重新选举时没有合格候选者。设备仍能交换 Hello，互相发现并进入 2-Way，但无法在该网段建立所需的完整邻接，也无法通过这里正常同步数据库。至少留一台有资格当 DR，要有备用就至少留两台。P2P 本来就不选 DR，不受这条限制。</p>
+<h2 id="OSPF配置命令"><a href="#OSPF配置命令" class="headerlink" title="OSPF配置命令"></a>OSPF配置命令</h2><h3 id="两种方式激活接口"><a href="#两种方式激活接口" class="headerlink" title="两种方式激活接口"></a>两种方式激活接口</h3><p>先在系统视图创建 OSPF 进程，指定 Router ID，再进入 Area 0。下面用 R2 的 GE0&#x2F;0&#x2F;0 演示两种写法。假设接口已经配置 10.0.12.2&#x2F;24，选一种即可。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">区域下匹配</button><button type="button" class="tab">接口下启用</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">ospf 1 router-id 10.0.2.2</span><br><span class="line">area 0.0.0.0</span><br><span class="line">network 10.0.12.0 0.0.0.255</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">ospf 1 router-id 10.0.2.2</span><br><span class="line">area 0.0.0.0</span><br><span class="line">quit</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ospf enable 1 area 0.0.0.0</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p><code>network</code> 用反掩码匹配本地接口的主 IP。写成 <code>network 10.0.12.2 0.0.0.0</code> 就只匹配这个地址。接口仍然是 &#x2F;24，精确匹配不会把共享网段改成 &#x2F;32。若接口上直接配置了 <code>ospf enable</code>，接口配置优先。</p>
+<p style="text-align: center;"><small>表 5 接口视图下的可选配置，按需要单独使用</small></p>
+
+<table>
+<thead>
+<tr>
+<th>命令示例</th>
+<th>作用</th>
+<th>操作前先确认</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ospf dr-priority 100</code></td>
+<td>调整本接口竞选资格和优先级</td>
+<td>已经完成的选举不会因为更高优先级设备加入而重来</td>
+</tr>
+<tr>
+<td><code>ospf timer hello 10</code></td>
+<td>设置 Hello 发送间隔</td>
+<td>同时核对两端 Hello 和 Dead 时间</td>
+</tr>
+<tr>
+<td><code>ospf network-type p2p</code></td>
+<td>改为点到点</td>
+<td>还可选 broadcast、nbma、p2mp，注意两端类型和实际拓扑</td>
+</tr>
+<tr>
+<td><code>ospf cost 48</code></td>
+<td>指定本接口出方向开销</td>
+<td>对端的开销需在对端单独设置</td>
+</tr>
+</tbody></table>
+<h3 id="实验接线与地址规划"><a href="#实验接线与地址规划" class="headerlink" title="实验接线与地址规划"></a>实验接线与地址规划</h3><p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-lab.png" alt="五台路由器同属 Area 0，实线为以太网，虚线为串行链路"></p>
+<p style="text-align: center;"><small>图 9 五台路由器同属 Area 0，实线为以太网，虚线为串行链路</small></p>
+
+<p>先看图中央的 SW1。R2、R3、R5 三个以太网口接在同一台二层交换机上，三者共用 10.0.235.0&#x2F;24。图里还有一段 R1 与 R2 直连的以太网，另外三段虚线是串口。</p>
+<p>Router ID 按 10.0.x.x 设置，x 取设备编号。互联网段把设备编号从小到大排到第三个字节，本端设备编号作为最后一个字节。例如 R2 接 SW1 的接口地址就是 10.0.235.2&#x2F;24。</p>
+<p style="text-align: center;"><small>表 6 五个网段的接线与地址，掩码均为 /24</small></p>
+
+<table>
+<thead>
+<tr>
+<th>网段</th>
+<th>接口和地址</th>
+<th>网络类型</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10.0.12.0</td>
+<td>R1 GE0&#x2F;0&#x2F;0 为 .1，R2 GE0&#x2F;0&#x2F;0 为 .2</td>
+<td>Broadcast</td>
+</tr>
+<tr>
+<td>10.0.13.0</td>
+<td>R1 S1&#x2F;0&#x2F;0 为 .1，R3 S1&#x2F;0&#x2F;0 为 .3</td>
+<td>PPP，P2P</td>
+</tr>
+<tr>
+<td>10.0.24.0</td>
+<td>R2 S1&#x2F;0&#x2F;1 为 .2，R4 S1&#x2F;0&#x2F;1 为 .4</td>
+<td>PPP，P2P</td>
+</tr>
+<tr>
+<td>10.0.45.0</td>
+<td>R4 S1&#x2F;0&#x2F;0 为 .4，R5 S1&#x2F;0&#x2F;0 为 .5</td>
+<td>PPP，P2P</td>
+</tr>
+<tr>
+<td>10.0.235.0</td>
+<td>R2 GE0&#x2F;0&#x2F;1 为 .2，R3 GE0&#x2F;0&#x2F;0 为 .3，R5 GE0&#x2F;0&#x2F;0 为 .5</td>
+<td>Broadcast</td>
+</tr>
+</tbody></table>
+<div class="note info simple"><p>补充接线采用 SW1 的 GE0&#x2F;0&#x2F;1、2、3 依次连接 R2、R3、R5，三个端口都加入 VLAN 235。选有串口的 AR，若需要扩展板卡，关机安装后先用 <code>display ip interface brief</code> 核对实际编号。为了复现下文的开销，显式指定 GE 为 1、串口为 48。以下为配置与预期结果，未在 eNSP 中实测。</p>
+</div>
+
+<h3 id="六台设备完整配置"><a href="#六台设备完整配置" class="headerlink" title="六台设备完整配置"></a>六台设备完整配置</h3><p>先配置 SW1，再按标签配置五台路由器。R2 同时用了网段匹配和精确匹配，分别激活三个接口。交换机只提供二层互通，无须运行 OSPF。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">SW1</button><button type="button" class="tab">R1</button><button type="button" class="tab">R2</button><button type="button" class="tab">R3</button><button type="button" class="tab">R4</button><button type="button" class="tab">R5</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname SW1</span><br><span class="line">vlan batch 235</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 235</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/2</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 235</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/3</span><br><span class="line">port link-type access</span><br><span class="line">port default vlan 235</span><br><span class="line">quit</span><br><span class="line">return</span><br><span class="line">display vlan 235</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R1</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.1 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 1</span><br><span class="line">quit</span><br><span class="line">interface Serial 1/0/0</span><br><span class="line">link-protocol ppp</span><br><span class="line">ip address 10.0.13.1 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 48</span><br><span class="line">quit</span><br><span class="line">ospf 1 router-id 10.0.1.1</span><br><span class="line">area 0.0.0.0</span><br><span class="line">network 10.0.12.0 0.0.0.255</span><br><span class="line">network 10.0.13.1 0.0.0.0</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R2</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.12.2 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 1</span><br><span class="line">quit</span><br><span class="line">interface GigabitEthernet 0/0/1</span><br><span class="line">ip address 10.0.235.2 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 1</span><br><span class="line">quit</span><br><span class="line">interface Serial 1/0/1</span><br><span class="line">link-protocol ppp</span><br><span class="line">ip address 10.0.24.2 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 48</span><br><span class="line">quit</span><br><span class="line">ospf 1 router-id 10.0.2.2</span><br><span class="line">area 0.0.0.0</span><br><span class="line">network 10.0.12.0 0.0.0.255</span><br><span class="line">network 10.0.235.2 0.0.0.0</span><br><span class="line">network 10.0.24.2 0.0.0.0</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R3</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.235.3 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 1</span><br><span class="line">quit</span><br><span class="line">interface Serial 1/0/0</span><br><span class="line">link-protocol ppp</span><br><span class="line">ip address 10.0.13.3 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 48</span><br><span class="line">quit</span><br><span class="line">ospf 1 router-id 10.0.3.3</span><br><span class="line">area 0.0.0.0</span><br><span class="line">network 10.0.235.3 0.0.0.0</span><br><span class="line">network 10.0.13.3 0.0.0.0</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R4</span><br><span class="line">interface Serial 1/0/1</span><br><span class="line">link-protocol ppp</span><br><span class="line">ip address 10.0.24.4 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 48</span><br><span class="line">quit</span><br><span class="line">interface Serial 1/0/0</span><br><span class="line">link-protocol ppp</span><br><span class="line">ip address 10.0.45.4 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 48</span><br><span class="line">quit</span><br><span class="line">ospf 1 router-id 10.0.4.4</span><br><span class="line">area 0.0.0.0</span><br><span class="line">network 10.0.24.4 0.0.0.0</span><br><span class="line">network 10.0.45.4 0.0.0.0</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">sysname R5</span><br><span class="line">interface GigabitEthernet 0/0/0</span><br><span class="line">ip address 10.0.235.5 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 1</span><br><span class="line">quit</span><br><span class="line">interface Serial 1/0/0</span><br><span class="line">link-protocol ppp</span><br><span class="line">ip address 10.0.45.5 24</span><br><span class="line">undo shutdown</span><br><span class="line">ospf cost 48</span><br><span class="line">quit</span><br><span class="line">ospf 1 router-id 10.0.5.5</span><br><span class="line">area 0.0.0.0</span><br><span class="line">network 10.0.235.5 0.0.0.0</span><br><span class="line">network 10.0.45.5 0.0.0.0</span><br><span class="line">return</span><br><span class="line">display ip interface brief</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>如果串口的物理状态或协议状态还没起来，先检查线缆、实际端口号和两端 PPP 封装。以太网段上，三台路由器互相 ping 不通时先看 VLAN。可以先在 R2 测试四个直连邻居的接口地址。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">ping 10.0.12.1</span><br><span class="line">ping 10.0.24.4</span><br><span class="line">ping 10.0.235.3</span><br><span class="line">ping 10.0.235.5</span><br></pre></td></tr></table></figure>
+
+<p>这些地址都在 R2 的直连网段，四次成功只能说明基础互通。下一步要检查 OSPF 怎样把远端网段学进来。</p>
+<h3 id="在R2上验证接口和邻居"><a href="#在R2上验证接口和邻居" class="headerlink" title="在R2上验证接口和邻居"></a>在R2上验证接口和邻居</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">display ospf interface all</span><br><span class="line">display ospf peer</span><br></pre></td></tr></table></figure>
+
+<p>第一条命令先数接口，再看 Area、Type、Cost、MTU、Priority 和计时器。以下示例按各接口优先级为 1、同一轮选举时所有候选者都已出现来读。</p>
+<p style="text-align: center;"><small>表 7 R2 的三个 OSPF 接口与选举结果</small></p>
+
+<table>
+<thead>
+<tr>
+<th>接口地址</th>
+<th>类型</th>
+<th>Cost</th>
+<th>本机角色</th>
+<th>DR &#x2F; BDR</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10.0.12.2</td>
+<td>Broadcast</td>
+<td>1</td>
+<td>DR</td>
+<td>10.0.12.2 &#x2F; 10.0.12.1</td>
+</tr>
+<tr>
+<td>10.0.235.2</td>
+<td>Broadcast</td>
+<td>1</td>
+<td>DROther</td>
+<td>10.0.235.5 &#x2F; 10.0.235.3</td>
+</tr>
+<tr>
+<td>10.0.24.2</td>
+<td>P2P</td>
+<td>48</td>
+<td>P-2-P</td>
+<td>None &#x2F; None</td>
+</tr>
+</tbody></table>
+<p>样例中 MTU 为 1500，Hello 为 10 秒，Dead 为 40 秒，重传间隔为 5 秒，传输延迟为 1 秒。广播口输出还可能列出 Poll 120。正在倒数的 Dead timer 若显示 28 秒，表示本轮剩余时间，不代表配置值改成了 28 秒。</p>
+<p>第二条命令在 R2 上应能找到 R1、R3、R5、R4 四台邻居。R1 的 Router ID 是 10.0.1.1，接口地址是 10.0.12.1。R3 和 R5 分别是共享网段的 BDR、DR，所以 R2 即使自己是 DROther，也会和它们都达到 Full。R4 通过串口与 R2 直接建立邻接，无须选举。</p>
+<p><strong>为什么现场可能选出不同的 DR？</strong> 如果 R2、R3 先运行并完成了选举，R5 随后加入，就不会抢占。验收时先看实际接口角色，再判断邻居状态是否合理。输出中的 <code>Nbr is Master</code> 说明对端在 DD 协商中为主，不能靠这一行判断谁是 DR。</p>
+<h3 id="其他设备的LSDB完全一致吗"><a href="#其他设备的LSDB完全一致吗" class="headerlink" title="其他设备的LSDB完全一致吗"></a>其他设备的LSDB完全一致吗</h3><p>在五台设备分别执行 <code>display ospf lsdb</code>。同一个区域稳定收敛后，各台设备保存的区域内 LSA 集合和有效版本应当一致。<strong>命令输出可以有差别。</strong> 每台设备显示的本机 Router ID 不同，Age 会随时间变化，打印顺序也可能不同。</p>
+<p style="text-align: center;"><small>表 8 按图 9 和表 7 的选举结果核对区域数据库</small></p>
+
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>数量</th>
+<th>Link State ID</th>
+<th>AdvRouter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Router</td>
+<td>5</td>
+<td>10.0.1.1 到 10.0.5.5，按设备编号取值</td>
+<td>各自的 Router ID</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>1</td>
+<td>10.0.12.2</td>
+<td>10.0.2.2</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>1</td>
+<td>10.0.235.5</td>
+<td>10.0.5.5</td>
+</tr>
+</tbody></table>
+<p>五台路由器各产生一条 Router-LSA。两段有完整邻接的广播网络分别由 DR 产生一条 Network-LSA。三条 PPP 链路的信息已经体现在 Router-LSA 中，所以不需要再找三条 Network-LSA。</p>
+<p>若选举结果和表 7 不同，Network-LSA 的标识与通告者也随之变化。比较不同设备时，先按 Type、Link State ID 和 AdvRouter 找到同一条，再对比序列号和校验和。长期缺少某条通告，才需要沿相邻设备逐段检查同步。</p>
+<h3 id="两条Cost为49的路由从哪里来"><a href="#两条Cost为49的路由从哪里来" class="headerlink" title="两条Cost为49的路由从哪里来"></a>两条Cost为49的路由从哪里来</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">display ospf routing</span><br><span class="line">display ip routing-table 10.0.13.0</span><br><span class="line">display ip routing-table 10.0.45.0</span><br><span class="line">ping -a 10.0.12.2 10.0.13.1</span><br><span class="line">ping -a 10.0.12.2 10.0.45.4</span><br></pre></td></tr></table></figure>
+
+<p style="text-align: center;"><small>表 9 R2 的 OSPF 协议路由表示例，区域均为 0</small></p>
+
+<table>
+<thead>
+<tr>
+<th>Destination</th>
+<th>Cost</th>
+<th>Type</th>
+<th>NextHop</th>
+<th>AdvRouter</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10.0.12.0&#x2F;24</td>
+<td>1</td>
+<td>Transit</td>
+<td>10.0.12.2</td>
+<td>10.0.2.2</td>
+</tr>
+<tr>
+<td>10.0.24.0&#x2F;24</td>
+<td>48</td>
+<td>Stub</td>
+<td>10.0.24.2</td>
+<td>10.0.2.2</td>
+</tr>
+<tr>
+<td>10.0.235.0&#x2F;24</td>
+<td>1</td>
+<td>Transit</td>
+<td>10.0.235.2</td>
+<td>10.0.2.2</td>
+</tr>
+<tr>
+<td>10.0.13.0&#x2F;24</td>
+<td>49</td>
+<td>Stub</td>
+<td>10.0.12.1</td>
+<td>10.0.1.1</td>
+</tr>
+<tr>
+<td>10.0.13.0&#x2F;24</td>
+<td>49</td>
+<td>Stub</td>
+<td>10.0.235.3</td>
+<td>10.0.3.3</td>
+</tr>
+<tr>
+<td>10.0.45.0&#x2F;24</td>
+<td>49</td>
+<td>Stub</td>
+<td>10.0.235.5</td>
+<td>10.0.5.5</td>
+</tr>
+</tbody></table>
+<p>先把手指放到图 9 的 R2 上。目标 10.0.13.0&#x2F;24 是 R1 与 R3 之间的串行网段，从两头都能进去。</p>
+<ul>
+<li>经过 R1，R2 的 GE0&#x2F;0&#x2F;0 计 1，R1 的 S1&#x2F;0&#x2F;0 计 48，合计 49，下一跳 10.0.12.1。</li>
+<li>经过 R3，R2 的 GE0&#x2F;0&#x2F;1 计 1，SW1 在这里做二层转发，R3 的 S1&#x2F;0&#x2F;0 计 48，合计也是 49，下一跳 10.0.235.3。</li>
+</ul>
+<p>再看 10.0.45.0&#x2F;24。经过 R4 要走两段串行链路，48 + 48 &#x3D; 96。经过 R5 只要 1 + 48 &#x3D; 49，所以表里只保留经 R5 的优选路径。表中的 Stub 描述网络条目类型，区域仍是 Area 0。</p>
+<div class="note warning simple"><p>表 9 是 OSPF 自己的计算结果。前三个网段对 R2 也是直连网段，查看全局 IP 路由表时通常由 Direct 胜出。两条等价路径能否同时进入转发表，还要看设备支持的等价路由数量。一次 ping 只走一条路径很常见。</p>
+</div>
+
+<h3 id="改一次开销再恢复"><a href="#改一次开销再恢复" class="headerlink" title="改一次开销再恢复"></a>改一次开销再恢复</h3><p>补充验证只改 R1 发往 10.0.13.0&#x2F;24 的串口。先在 R1 执行第一组，等收敛后到 R2 复查，再在 R1 执行最后一组并回到 R2 重查。</p>
+<div class="tabs"><div class="nav-tabs"><button type="button" class="tab active">R1 调高开销</button><button type="button" class="tab">R2 复查</button><button type="button" class="tab">R1 恢复</button></div><div class="tab-contents"><div class="tab-item-content active"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface Serial 1/0/0</span><br><span class="line">ospf cost 60</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">display ospf peer</span><br><span class="line">display ospf routing</span><br><span class="line">display ip routing-table 10.0.13.0</span><br></pre></td></tr></table></figure></div><div class="tab-item-content"><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">system-view</span><br><span class="line">interface Serial 1/0/0</span><br><span class="line">ospf cost 48</span><br><span class="line">return</span><br></pre></td></tr></table></figure></div></div><div class="tab-to-top"><button type="button" aria-label="scroll to top"><i class="fas fa-arrow-up"></i></button></div></div>
+
+<p>经过 R1 的开销变成 61，经过 R3 仍为 49。预期 R2 的邻接保持 Full，到 10.0.13.0&#x2F;24 只剩经 R3 的优选路径。恢复后应再次出现两个 49。若调了开销却没有变化，先检查改的是哪一端、哪个出接口。</p>
+<h2 id="重点回顾"><a href="#重点回顾" class="headerlink" title="重点回顾"></a>重点回顾</h2><ul>
+<li><strong>基本概念</strong>包括 Router ID、区域和 Cost。先认清路由器身份与接口地址，再沿发送方向累加开销。</li>
+<li><strong>工作原理</strong>从 Hello 开始。DD 协商主从并交换摘要，LSR 请求缺项，LSU 传递详细 LSA，LSAck 负责确认。同步后每台路由器独立计算路径。</li>
+<li><strong>网络类型</strong>决定是否需要 DR、BDR。Broadcast、NBMA 要选举，P2P、P2MP 无须选举。</li>
+<li><strong>基本配置</strong>先保证接口互通，再启用进程和区域。依次查接口、邻居、LSDB、协议路由表，最后核对全局路由和实际通信。</li>
+<li><strong>报文格式</strong>重点看协议号 89、Hello 的 Neighbor、DD 的 I&#x2F;M&#x2F;MS 和序列号。抓包时把每个字段和邻居状态对应起来。</li>
+</ul>
+<h2 id="面试问题"><a href="#面试问题" class="headerlink" title="面试问题"></a>面试问题</h2><h3 id="邻居停在2-Way，你怎么排查？"><a href="#邻居停在2-Way，你怎么排查？" class="headerlink" title="邻居停在2-Way，你怎么排查？"></a>邻居停在2-Way，你怎么排查？</h3><p>我先看接口类型和两端角色。广播网上两个 DROther 互相看到对方就够了，停在 2-Way 正常。如果其中一台是 DR 或 BDR，我会确认选举是否稳定、双方看到的 DR 和 BDR 是否一致。如果是 P2P，两端应该继续建立邻接，我就检查网络类型和后续 DD 交互。</p>
+<h3 id="两台设备进程号不同，能建立邻接吗？"><a href="#两台设备进程号不同，能建立邻接吗？" class="headerlink" title="两台设备进程号不同，能建立邻接吗？"></a>两台设备进程号不同，能建立邻接吗？</h3><p>可以。进程号是设备本地用来区分 OSPF 进程的。比如一边进程 1，另一边进程 10，只要互联接口加入同一区域，相关参数匹配，Router ID 唯一，就可以建立邻接。我会先确认两边接口都已激活，再查 Hello 周期、死亡时间、认证和区域选项。</p>
+<h3 id="邻居已经Full，为什么还是没有目标路由？"><a href="#邻居已经Full，为什么还是没有目标路由？" class="headerlink" title="邻居已经Full，为什么还是没有目标路由？"></a>邻居已经Full，为什么还是没有目标路由？</h3><p>我先到目标设备查接口有没有加入正确区域。如果本端 LSDB 里缺少相关信息，沿途查通告和同步。若数据库里有，就看 OSPF 有没有算出路径。协议表里有、全局表里没有，再查同一前缀有没有更优的来源。这样能定位问题出在通告、计算还是最终选路。</p>
+<h3 id="DR一定是DD交换里的Master吗？"><a href="#DR一定是DD交换里的Master吗？" class="headerlink" title="DR一定是DD交换里的Master吗？"></a>DR一定是DD交换里的Master吗？</h3><p>两者可以由不同设备担任。DR 是一台设备在某个多路访问网段上的角色，会考虑接口优先级和已有选举结果。DD 主从由一对邻居协商，Router ID 大的一方当 Master。看图 8，后加入的 R4 当不了现任 DR，但与 R1 交换 DD 时，它的 Router ID 更大，仍会成为 Master。</p>
+<span hidden data-post-admin-edit="/admin/#/collections/posts/entries/2026-12-23-datacom-s02c02-ospf"></span></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://www.ghib6.com">XBY</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://www.ghib6.com/2026/12/23/2026-12-23-datacom-s02c02-ospf/">https://www.ghib6.com/2026/12/23/2026-12-23-datacom-s02c02-ospf/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://www.ghib6.com" target="_blank">Ghib6</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/eNSP/">eNSP</a><a class="post-meta__tags" href="/tags/%E5%8A%A8%E6%80%81%E8%B7%AF%E7%94%B1/">动态路由</a><a class="post-meta__tags" href="/tags/OSPF/">OSPF</a></div><div class="post-share"><div class="social-share" data-image="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png" data-sites="facebook,twitter,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">数通第二阶段01：动态路由基础</div></div><div class="info-2"><div class="info-item-1">这是数通第二阶段第 2 课。先看一张有两条路径的网络。 从 R1 到 R3，上下两条路都要经过一台中间路由器。上面经过 R2，下面经过 R4。平时流量走下面，拔掉 R1 到 R4 的网线，过了一会儿，流量又能从上面过去。 谁发现链路断了？谁算出新路线？下一份报文到达 R1 时，它还要再算一遍吗？ 这三个问题，分别要看路由协议、路由表和转发表。先跟着一份报文走，再回头看路由器怎样把路选出来。   IP路由基础IP报文转发流程 图 1 PC1 发往 PC2 的报文沿红色路径逐跳转发  PC1 的地址是 192.168.1.1&#x2F;24，PC2 是 192.168.2.1&#x2F;24。PC1 用自己的掩码判断出目标不在本地网段，于是把以太网帧交给默认网关。此时帧的目的 MAC 是网关的 MAC，IP 报文的目的地址仍是 192.168.2.1。 第一台路由器从 GE0&#x2F;0&#x2F;0 收到帧，去掉二层封装，用目的 IP 查询转发表。图 1 中选中的出接口是 GE0&#x2F;0&#x2F;1。路由器将 TTL 减一，更新 IPv4 首部校验和，取得下一跳的 MAC...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-22</div><div class="info-item-2">数通第二阶段01：动态路由基础</div></div><div class="info-2"><div class="info-item-1">这是数通第二阶段第 2 课。先看一张有两条路径的网络。 从 R1 到 R3，上下两条路都要经过一台中间路由器。上面经过 R2，下面经过 R4。平时流量走下面，拔掉 R1 到 R4 的网线，过了一会儿，流量又能从上面过去。 谁发现链路断了？谁算出新路线？下一份报文到达 R1 时，它还要再算一遍吗？ 这三个问题，分别要看路由协议、路由表和转发表。先跟着一份报文走，再回头看路由器怎样把路选出来。   IP路由基础IP报文转发流程 图 1 PC1 发往 PC2 的报文沿红色路径逐跳转发  PC1 的地址是 192.168.1.1&#x2F;24，PC2 是 192.168.2.1&#x2F;24。PC1 用自己的掩码判断出目标不在本地网段，于是把以太网帧交给默认网关。此时帧的目的 MAC 是网关的 MAC，IP 报文的目的地址仍是 192.168.2.1。 第一台路由器从 GE0&#x2F;0&#x2F;0 收到帧，去掉二层封装，用目的 IP 查询转发表。图 1 中选中的出接口是 GE0&#x2F;0&#x2F;1。路由器将 TTL 减一，更新 IPv4 首部校验和，取得下一跳的 MAC...</div></div></div></a><a class="pagination-related" href="/2026/11/29/2026-11-29-network-lab-homework/" title="实验7综合实验作业解析"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-11-29-network-lab-homework-topology.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-29</div><div class="info-item-2">实验7综合实验作业解析</div></div><div class="info-2"><div class="info-item-1">这个页面用来持续整理网络实验作业。以后有新的作业，会在本页按题目追加，原来的解析和链接保留，方便放在一起查。 先做下面这道全网互通题：三台路由器连成一条线，每台路由器下面接一台交换机，再接两台PC。线不多，但要同时满足“六个不同网段”“网关在路由器上”和“设备也能互相ping”，单靠给接口配IP还不够。   三路由器与六终端互通实验要求与拓扑 图 1 三路由器与六终端互通拓扑  图中有三个接入区域：AR1负责PC1、PC2，AR2负责PC3、PC4，AR3负责PC5、PC6。AR1与AR3没有直接连线，跨两端的报文必须经过AR2。 题目要求做到三件事：  六台PC分别处在不同网段，默认网关配置在对应路由器上。 每台交换机与上方路由器互联，两个PC都能通过这条上联访问自己的网关。 任意一台PC、路由器或交换机，都能ping通其他设备和PC的已配置IP地址。  这里把交换机也算进验收对象。 交换机只完成二层转发时，没有可供ping的管理IP；因此还要补一个管理地址，并让它知道怎样返回远端网段。 说明：原图给出了接线和六个网段，没有给掩码、PC主机地址、网关、VLAN及路由器互联地址。...</div></div></div></a><a class="pagination-related" href="/2026/12/14/2026-12-14-datacom-20-wlan-config/" title="数通20：无线网络配置"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-14-datacom-20-office.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-14</div><div class="info-item-2">数通20：无线网络配置</div></div><div class="info-2"><div class="info-item-1">给办公室装好 AP，控制器上显示在线，手机也搜到了 Wi-Fi，输入密码后却一直停在“正在获取 IP 地址”。这时先别急着重配 AP。沿着手机发出的第一份 DHCP 请求找一遍，往往能看出是哪段链路少放了一个 VLAN。 下面做两套独立实验。办公网把用户报文送到无线控制器 AC 再转发，校园网让 AP 直接把报文交给交换机。两套网络里的 AC 都是旁挂的，交换机要放行的 VLAN 却不同。   WLAN工作流程预览把 无线局域网概述 里的设备接起来后，可以分三次验收。 表 1 从AP上电到终端可用     阶段 谁在做什么 通过的依据    建立 CAPWAP AP 取得管理地址，发现 AC 并申请加入 AC 上对应 AP 的 State 为 nor   下发无线业务 AC 下发射频和虚拟接入点（VAP）参数 指定 AP、射频和 SSID 对应的 Status 为 ON   终端接入与转发 无线终端 STA 关联、认证、取得业务地址并访问目标 终端记录、地址、网关和实际业务测试均符合规划   前两行通过，仍要查第三行。比如 AP 从 VLAN 100 拿到了管理地址，手机却要从 ...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-21-wlan-roaming/" title="数通21：无线漫游与认证"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-21-roam.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通21：无线漫游与认证</div></div><div class="info-2"><div class="info-item-1">手机连着办公室的 Wi-Fi，从工位走到会议室，视频通话一直没断。查看控制器，手机已经从 AP1 切到了 AP2。奇怪的是，旁边刚连上 AP2 的同事拿到了 192.168.2 网段的地址，你的手机却还在用 192.168.1 网段的地址。 两台手机连着同一个 AP，为什么网关还能不同？先看它们第一次从哪里接入，再沿着一份发往网关的报文找答案。   无线漫游基本概述终端换了接入点，哪些信息要保留无线终端（STA）在不同 AP 的覆盖范围之间移动，切换关联的接入点，同时尽量保持现有业务连续，这个过程叫无线漫游。网络需要缩短重新认证的时间，延续已有的授权，并在跨网段移动时维持原来的 IP 地址和可用的转发路径。 例如 AP1 在信道 1、AP2 在信道 6，两台都发布 Huawei。手机走进两边都能收到信号的区域，就有机会在旧链路断开前选到新 AP。这里需要重叠的是无线覆盖范围。两个 AP 可以工作在互不重叠的信道上。 实际切换时机还取决于终端的选网策略。有的手机会一直连着较远的 AP。走到 AP2 旁边就开始记录“漫游后”的结果，很容易把一次根本没切换的测试当成成功。 部署前核对哪...</div></div></div></a><a class="pagination-related" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-15</div><div class="info-item-2">数通22：无线高级特性</div></div><div class="info-2"><div class="info-item-1">上午九点，报告厅陆续坐满。前几排的同学已经能上网，后面进来的人也能连上 Hall，却一直停在“正在获取 IP 地址”。管理员查了两眼，发现 VLAN 100 的租约发完了，旁边 VLAN 101 还有一大半空着。 有人提议再装一台 AP。新 AP 接上线，拿到了管理地址，控制器上却找不到它。 两次都能看到 DHCP 的影子，排查方向却不同。第一次要看手机被分到了哪个业务 VLAN，第二次要看 DHCP 回给 AP 的报文里有没有告诉它去哪里找 AC。等两件事都处理好，还有一个问题要在开会前想清楚。主 AC 如果突然下线，谁来接管这些 AP 和已经入网的用户？   VLAN Pool同一个无线名称怎样用上多个网段一个 VAP 固定使用 VLAN 100 时，再加 AP 也不会给这个网段多出一个可用地址。扩大子网能增加地址数量，同时也扩大了广播域。报告厅这种人流集中的场所，可以让一个 SSID 对应多个较小的业务 VLAN。 VLAN Pool 把一组 VLAN 放进池里。用户上线时，设备先按算法给用户选 VLAN，随后 DHCP 服务器从对应的地址池分配 IP。假设第一台手机进入 ...</div></div></div></a><a class="pagination-related" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img class="cover" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-16</div><div class="info-item-2">数通23：NAT地址转换</div></div><div class="info-2"><div class="info-item-1">公司新搭了一台 Web 服务器。坐在工位上，打开 192.168.1.10 就能看到首页。换成手机流量，页面一直转圈。奇怪的是，办公室里的电脑访问外面的网站一直很正常。 这两次访问，第一份报文从哪边来？员工先发请求，出口能记下这条连接。客户第一次来访时，出口收到的是一份发往公网地址的请求。要把它交给内网的 Web 服务器，出口还得提前知道该交给谁。   NAT技术概述为什么不同地方都能用同一个地址家里的电脑和咖啡店的收银机都可以叫 192.168.1.10。它们各自在自己的局域网中通信，地址相同也不冲突。可要让互联网上的服务器把响应送回来，仅凭这个地址就分不清该送到哪家了。 IPv4 公有地址由相关机构统一管理和分配。私有地址可以在不同组织内部重复使用，公网通常不承载这些私网前缀的路由。常用的三个私网地址块如下。 表 1 IPv4 私有地址范围     地址块 起始地址 结束地址    10.0.0.0&#x2F;8 10.0.0.0 10.255.255.255   172.16.0.0&#x2F;12 172.16.0.0 172.31.255.255   192.168.0...</div></div></div></a></div></div><hr class="custom-hr"/><div id="post-comment"><div class="comment-head"><div class="comment-headline"><i class="fas fa-comments fa-fw"></i><span> 评论</span></div></div><div class="comment-wrap"><div><div id="twikoo-wrap"></div></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/touxiang.jpg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">XBY</div><div class="author-info-description">这是一个未完成的博客</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">48</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">10</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Ghib6"><i class="fab fa-github"></i><span>前往妙妙小屋</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Ghib6" target="_blank" title="Github"><i class="fab fa-github"></i></a><a class="social-icon" href="https://mail.163.com/" target="_blank" title="Email"><i class="fa fa-envelope"></i></a><a class="social-icon" href="https://space.bilibili.com/324065498" target="_blank" title="bilibili"><i class="fab fa-bilibili"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">欢迎来到我的博客！</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#OSPF%E5%9F%BA%E7%A1%80%E6%A6%82%E8%BF%B0"><span class="toc-number">1.</span> <span class="toc-text">OSPF基础概述</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9B%AD%E5%8C%BA%E9%87%8C%E5%93%AA%E4%BA%9B%E8%AE%BE%E5%A4%87%E9%9C%80%E8%A6%81%E8%BF%90%E8%A1%8COSPF"><span class="toc-number">1.1.</span> <span class="toc-text">园区里哪些设备需要运行OSPF</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Router-ID%E5%92%8C%E5%8C%BA%E5%9F%9F"><span class="toc-number">1.2.</span> <span class="toc-text">Router ID和区域</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Cost%E6%80%8E%E6%A0%B7%E7%B4%AF%E5%8A%A0"><span class="toc-number">1.3.</span> <span class="toc-text">Cost怎样累加</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%82%BB%E5%B1%85%E8%A1%A8%E3%80%81LSDB%E5%92%8C%E5%8D%8F%E8%AE%AE%E8%B7%AF%E7%94%B1%E8%A1%A8"><span class="toc-number">1.4.</span> <span class="toc-text">邻居表、LSDB和协议路由表</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BA%94%E7%A7%8D%E6%8A%A5%E6%96%87%E5%92%8C%E5%85%AC%E5%85%B1%E9%A6%96%E9%83%A8"><span class="toc-number">1.5.</span> <span class="toc-text">五种报文和公共首部</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#OSPF%E5%B7%A5%E4%BD%9C%E5%8E%9F%E7%90%86"><span class="toc-number">2.</span> <span class="toc-text">OSPF工作原理</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Hello%E6%80%8E%E6%A0%B7%E5%BB%BA%E7%AB%8B%E5%8F%8C%E5%90%91%E9%82%BB%E5%B1%85"><span class="toc-number">2.1.</span> <span class="toc-text">Hello怎样建立双向邻居</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#DD%E6%80%8E%E6%A0%B7%E5%8D%8F%E5%95%86%E4%B8%BB%E4%BB%8E%E5%92%8C%E4%BA%A4%E6%8D%A2%E6%91%98%E8%A6%81"><span class="toc-number">2.2.</span> <span class="toc-text">DD怎样协商主从和交换摘要</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BB%8ELoading%E5%88%B0Full"><span class="toc-number">2.3.</span> <span class="toc-text">从Loading到Full</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#OSPF%E7%BD%91%E7%BB%9C%E7%B1%BB%E5%9E%8B"><span class="toc-number">3.</span> <span class="toc-text">OSPF网络类型</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9B%9B%E7%A7%8D%E7%BD%91%E7%BB%9C%E7%B1%BB%E5%9E%8B%E6%80%8E%E6%A0%B7%E5%8C%BA%E5%88%86"><span class="toc-number">3.1.</span> <span class="toc-text">四种网络类型怎样区分</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%9A%E8%B7%AF%E8%AE%BF%E9%97%AE%E7%BD%91%E7%BB%9C%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81DR"><span class="toc-number">3.2.</span> <span class="toc-text">多路访问网络为什么需要DR</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BC%98%E5%85%88%E7%BA%A7%E6%9B%B4%E9%AB%98%E7%9A%84R4%E4%B8%BA%E4%BB%80%E4%B9%88%E6%B2%A1%E5%BD%93%E9%80%89"><span class="toc-number">3.3.</span> <span class="toc-text">优先级更高的R4为什么没当选</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#OSPF%E9%85%8D%E7%BD%AE%E5%91%BD%E4%BB%A4"><span class="toc-number">4.</span> <span class="toc-text">OSPF配置命令</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E7%A7%8D%E6%96%B9%E5%BC%8F%E6%BF%80%E6%B4%BB%E6%8E%A5%E5%8F%A3"><span class="toc-number">4.1.</span> <span class="toc-text">两种方式激活接口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E6%8E%A5%E7%BA%BF%E4%B8%8E%E5%9C%B0%E5%9D%80%E8%A7%84%E5%88%92"><span class="toc-number">4.2.</span> <span class="toc-text">实验接线与地址规划</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%AD%E5%8F%B0%E8%AE%BE%E5%A4%87%E5%AE%8C%E6%95%B4%E9%85%8D%E7%BD%AE"><span class="toc-number">4.3.</span> <span class="toc-text">六台设备完整配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9C%A8R2%E4%B8%8A%E9%AA%8C%E8%AF%81%E6%8E%A5%E5%8F%A3%E5%92%8C%E9%82%BB%E5%B1%85"><span class="toc-number">4.4.</span> <span class="toc-text">在R2上验证接口和邻居</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%85%B6%E4%BB%96%E8%AE%BE%E5%A4%87%E7%9A%84LSDB%E5%AE%8C%E5%85%A8%E4%B8%80%E8%87%B4%E5%90%97"><span class="toc-number">4.5.</span> <span class="toc-text">其他设备的LSDB完全一致吗</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E6%9D%A1Cost%E4%B8%BA49%E7%9A%84%E8%B7%AF%E7%94%B1%E4%BB%8E%E5%93%AA%E9%87%8C%E6%9D%A5"><span class="toc-number">4.6.</span> <span class="toc-text">两条Cost为49的路由从哪里来</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%94%B9%E4%B8%80%E6%AC%A1%E5%BC%80%E9%94%80%E5%86%8D%E6%81%A2%E5%A4%8D"><span class="toc-number">4.7.</span> <span class="toc-text">改一次开销再恢复</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE"><span class="toc-number">5.</span> <span class="toc-text">重点回顾</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%9D%A2%E8%AF%95%E9%97%AE%E9%A2%98"><span class="toc-number">6.</span> <span class="toc-text">面试问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%82%BB%E5%B1%85%E5%81%9C%E5%9C%A82-Way%EF%BC%8C%E4%BD%A0%E6%80%8E%E4%B9%88%E6%8E%92%E6%9F%A5%EF%BC%9F"><span class="toc-number">6.1.</span> <span class="toc-text">邻居停在2-Way，你怎么排查？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E5%8F%B0%E8%AE%BE%E5%A4%87%E8%BF%9B%E7%A8%8B%E5%8F%B7%E4%B8%8D%E5%90%8C%EF%BC%8C%E8%83%BD%E5%BB%BA%E7%AB%8B%E9%82%BB%E6%8E%A5%E5%90%97%EF%BC%9F"><span class="toc-number">6.2.</span> <span class="toc-text">两台设备进程号不同，能建立邻接吗？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E9%82%BB%E5%B1%85%E5%B7%B2%E7%BB%8FFull%EF%BC%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%98%E6%98%AF%E6%B2%A1%E6%9C%89%E7%9B%AE%E6%A0%87%E8%B7%AF%E7%94%B1%EF%BC%9F"><span class="toc-number">6.3.</span> <span class="toc-text">邻居已经Full，为什么还是没有目标路由？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#DR%E4%B8%80%E5%AE%9A%E6%98%AFDD%E4%BA%A4%E6%8D%A2%E9%87%8C%E7%9A%84Master%E5%90%97%EF%BC%9F"><span class="toc-number">6.4.</span> <span class="toc-text">DR一定是DD交换里的Master吗？</span></a></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/" title="数通第二阶段02：OSPF原理"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-23-s02c02-campus.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通第二阶段02：OSPF原理"/></a><div class="content"><a class="title" href="/2026/12/23/2026-12-23-datacom-s02c02-ospf/" title="数通第二阶段02：OSPF原理">数通第二阶段02：OSPF原理</a><time datetime="2026-12-23T10:50:00.000Z" title="发表于 2026-12-23 10:50:00">2026-12-23</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-22-s02c01-spf.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通第二阶段01：动态路由基础"/></a><div class="content"><a class="title" href="/2026/12/22/2026-12-22-datacom-s02c01-routing/" title="数通第二阶段01：动态路由基础">数通第二阶段01：动态路由基础</a><time datetime="2026-12-22T10:30:00.000Z" title="发表于 2026-12-22 10:30:00">2026-12-22</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-18-ensp-sme-cover.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="中小企业网双出口实验"/></a><div class="content"><a class="title" href="/2026/12/18/2026-12-18-ensp-sme/" title="中小企业网双出口实验">中小企业网双出口实验</a><time datetime="2026-12-18T15:56:00.000Z" title="发表于 2026-12-18 15:56:00">2026-12-18</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-16-datacom-23-napt.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通23：NAT地址转换"/></a><div class="content"><a class="title" href="/2026/12/16/2026-12-16-datacom-23-nat/" title="数通23：NAT地址转换">数通23：NAT地址转换</a><time datetime="2026-12-16T16:30:00.000Z" title="发表于 2026-12-16 16:30:00">2026-12-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://picbed.ghib6.com/img/posts/2026-12-15-datacom-22-dual.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="数通22：无线高级特性"/></a><div class="content"><a class="title" href="/2026/12/15/2026-12-15-datacom-22-wlan-advanced/" title="数通22：无线高级特性">数通22：无线高级特性</a><time datetime="2026-12-15T10:30:00.000Z" title="发表于 2026-12-15 10:30:00">2026-12-15</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2020 - 2026 By XBY</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="translateLink" type="button" title="简繁转换">繁</button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><a id="to_comment" href="#post-comment" title="前往评论"><i class="fas fa-comments"></i></a><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.jsdelivr.net/npm/instant.page/instantpage.min.js" type="module"></script><script src="https://cdn.jsdelivr.net/npm/vanilla-lazyload/dist/lazyload.iife.min.js"></script><script src="https://cdn.jsdelivr.net/npm/node-snackbar/dist/snackbar.min.js"></script><div class="js-pjax"><script>(() => {
+  const runMermaid = ele => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    ele.forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = `%%{init:{ 'theme':'${theme}'}}%%\n`
+      const mermaidID = `mermaid-${index}`
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+      const renderMermaid = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      // mermaid v9 and v10 compatibility
+      typeof renderFn === 'string' ? renderMermaid(renderFn) : renderFn.then(({ svg }) => renderMermaid(svg))
+    })
+  }
+
+  const codeToMermaid = () => {
+    const codeMermaidEle = document.querySelectorAll('pre > code.mermaid')
+    if (codeMermaidEle.length === 0) return
+
+    codeMermaidEle.forEach(ele => {
+      const preEle = document.createElement('pre')
+      preEle.className = 'mermaid-src'
+      preEle.hidden = true
+      preEle.textContent = ele.textContent
+      const newEle = document.createElement('div')
+      newEle.className = 'mermaid-wrap'
+      newEle.appendChild(preEle)
+      ele.parentNode.replaceWith(newEle)
+    })
+  }
+
+  const loadMermaid = () => {
+    if (false) codeToMermaid()
+    const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+    if ($mermaid.length === 0) return
+
+    const runMermaidFn = () => runMermaid($mermaid)
+    btf.addGlobalFn('themeChange', runMermaidFn, 'mermaid')
+    window.loadMermaid ? runMermaidFn() : btf.getScript('https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js').then(runMermaidFn)
+  }
+
+  btf.addGlobalFn('encrypt', loadMermaid, 'mermaid')
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><script>(() => {
+  const isShuoshuo = GLOBAL_CONFIG_SITE.pageType === 'shuoshuo'
+  const option = null
+
+  const getCount = () => {
+    const countELement = document.getElementById('twikoo-count')
+    if(!countELement) return
+    twikoo.getCommentsCount({
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      urls: [window.location.pathname],
+      includeReply: false
+    }).then(res => {
+      countELement.textContent = res[0].count
+    }).catch(err => {
+      console.error(err)
+    })
+  }
+
+  const init = (el = document, path = location.pathname) => {
+    twikoo.init({
+      el: el.querySelector('#twikoo-wrap'),
+      envId: 'https://hexo-twikoo.ghib6.com/',
+      region: '',
+      onCommentLoaded: () => {
+        btf.loadLightbox(document.querySelectorAll('#twikoo .tk-content img:not(.tk-owo-emotion)'))
+      },
+      ...option,
+      path: isShuoshuo ? path : (option && option.path) || path
+    })
+
+    GLOBAL_CONFIG_SITE.pageType === 'post' && getCount()
+
+    isShuoshuo && (window.shuoshuoComment.destroyTwikoo = () => {
+      if (el.children.length) {
+        el.innerHTML = ''
+        el.classList.add('no-comment')
+      }
+    })
+  }
+
+  const loadTwikoo = (el, path) => {
+    if (typeof twikoo === 'object') setTimeout(() => init(el, path), 0)
+    else btf.getScript('https://cdn.jsdelivr.net/npm/twikoo/dist/twikoo.all.min.js').then(() => init(el, path))
+  }
+
+  if (isShuoshuo) {
+    'Twikoo' === 'Twikoo'
+      ? window.shuoshuoComment = { loadComment: loadTwikoo }
+      : window.loadOtherComment = loadTwikoo
+    return
+  }
+
+  if ('Twikoo' === 'Twikoo' || !false) {
+    if (false) btf.loadComment(document.getElementById('twikoo-wrap'), loadTwikoo)
+    else loadTwikoo()
+  } else {
+    window.loadOtherComment = loadTwikoo
+  }
+})()</script></div><script defer src="/js/light.js"></script><canvas id="universe"></canvas><script defer src="/js/universe.js"></script><script defer src="/js/cursor.js"></script><script defer src="/js/pjax-no-enter-animation.js?v=20260511"></script><script defer src="/js/webinfo-count.js?v=20260509"></script><script defer src="/js/post-admin-edit.js?v=20261125"></script><div class="aplayer no-destroy" data-id="1985708788" data-server="netease" data-type="song" data-fixed="true" data-mini="true" data-listFolded="false" data-order="random" data-preload="none" data-autoplay="false" muted></div><script id="canvas_nest" defer="defer" color="0,0,255" opacity="0.7" zIndex="-1" count="50" mobile="false" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/canvas-nest.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/activate-power-mode.min.js"></script><script>POWERMODE.colorful = true;
+POWERMODE.shake = true;
+POWERMODE.mobile = false;
+document.body.addEventListener('input', POWERMODE);
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script>(() => {
+  const destroyAplayer = () => {
+    if (window.aplayers) {
+      for (let i = 0; i < window.aplayers.length; i++) {
+        if (!window.aplayers[i].options.fixed) {
+          window.aplayers[i].destroy()
+        }
+      }
+    }
+  }
+
+  const runMetingJS = () => {
+    typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+  }
+
+  btf.addGlobalFn('pjaxSend', destroyAplayer, 'destroyAplayer')
+  btf.addGlobalFn('pjaxComplete', loadMeting, 'runMetingJS')
+})()</script><script src="https://cdn.jsdelivr.net/npm/pjax/pjax.min.js"></script><script>(() => {
+  const pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+
+  window.pjax = new Pjax({
+    elements: 'a:not([target="_blank"])',
+    selectors: pjaxSelectors,
+    cacheBust: false,
+    analytics: false,
+    scrollRestoration: false
+  })
+
+  const triggerPjaxFn = (val) => {
+    if (!val) return
+    Object.values(val).forEach(fn => {
+      try {
+        fn()
+      } catch (err) {
+        console.debug('Pjax callback failed:', err)
+      }
+    })
+  }
+
+  document.addEventListener('pjax:send', () => {
+    // removeEventListener
+    btf.removeGlobalFnEvent('pjaxSendOnce')
+    btf.removeGlobalFnEvent('themeChange')
+
+    // reset readmode
+    const $bodyClassList = document.body.classList
+    if ($bodyClassList.contains('read-mode')) $bodyClassList.remove('read-mode')
+
+    triggerPjaxFn(window.globalFn.pjaxSend)
+  })
+
+  document.addEventListener('pjax:complete', () => {
+    btf.removeGlobalFnEvent('pjaxCompleteOnce')
+    document.querySelectorAll('script[data-pjax]').forEach(item => {
+      const newScript = document.createElement('script')
+      const content = item.text || item.textContent || item.innerHTML || ""
+      Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+      newScript.appendChild(document.createTextNode(content))
+      item.parentNode.replaceChild(newScript, item)
+    })
+
+    triggerPjaxFn(window.globalFn.pjaxComplete)
+  })
+
+  document.addEventListener('pjax:error', e => {
+    if (e.request.status === 404) {
+      const usePjax = true
+      true
+        ? (usePjax ? pjax.loadUrl('/404.html') : window.location.href = '/404.html')
+        : window.location.href = e.request.responseURL
+    }
+  })
+})()</script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/local-search.js?v=20261125-space"></script></div></div><!-- hexo injector body_end start --><script defer src="/js/vendor/marked.js"></script><script defer src="/js/vendor/purify.js"></script><script defer src="/js/pet-assistant.js?v=20261129-anchors"></script><script data-pjax>
+  function butterfly_clock_anzhiyu_injector_config(){
+    var parent_div_git = document.getElementsByClassName('sticky_layout')[0];
+    var item_html = '<div class="card-widget card-clock"><div class="card-glass"><div class="card-background"><div class="card-content"><div id="hexo_electric_clock"><img class="entered loading" id="card-clock-loading" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://cdn.cbd.int/hexo-butterfly-clock-anzhiyu/lib/loading.gif" style="height: 120px; width: 100%;" data-ll-status="loading"/></div></div></div></div></div>';
+    console.log('已挂载butterfly_clock_anzhiyu')
+    if(parent_div_git) {
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+    }
+  }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = '/';
+  var qweather_key = 'b16a1fa0e63c46a4b8f28abfb06ae3fe';
+  var gaud_map_key = 'e2b04289e870b005374ee030148d64fd&s=rsv3';
+  var baidu_ak_key = 'undefined';
+  var flag = 0;
+  var clock_rectangle = '113.34532,23.15624';
+  var clock_default_rectangle_enable = 'false';
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_clock_anzhiyu_injector_config();
+  }
+  </script><script src="https://widget.qweather.net/simple/static/js/he-simple-common.js?v=2.0"></script><script data-pjax src="/js/electric-clock.js?v=20260509-ip"></script><script data-pjax>
+  function butterfly_footer_beautify_injector_config(){
+    var parent_div_git = document.getElementById('footer');
+    var item_html = '<div id="workboard"></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v6.2.0" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Frame-Hexo-blue?style=flat&amp;logo=hexo" alt=""/></a><a class="github-badge" target="_blank" href="https://butterfly.js.org/" style="margin-inline:5px" data-title="主题版本Butterfly_v4.3.1" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Theme-Butterfly-6513df?style=flat&amp;logo=bitdefender" alt=""/></a><a class="github-badge" target="_blank" href="https://vercel.com/" style="margin-inline:5px" data-title="本站采用多线部署，主线路托管于Vercel" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-Vercel-brightgreen?style=flat&amp;logo=Vercel" alt=""/></a><a class="github-badge" target="_blank" href="https://dashboard.4everland.org/" style="margin-inline:5px" data-title="本站采用多线部署，备用线路托管于4EVERLAND" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Hosted-4EVERLAND-22DDDD?style=flat&amp;logo=IPFS" alt=""/></a><a class="github-badge" target="_blank" href="https://github.com/" style="margin-inline:5px" data-title="本站项目由Github托管" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Source-Github-d021d6?style=flat&amp;logo=GitHub" alt=""/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title=""><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="https://img.shields.io/badge/Copyright-BY--NC--SA%204.0-d42328?style=flat&amp;logo=Claris" alt=""/></a></p>';
+    console.log('已挂载butterfly_footer_beautify')
+    parent_div_git.insertAdjacentHTML("beforeend",item_html)
+    }
+  var elist = 'null'.split(',');
+  var cpage = location.pathname;
+  var epage = 'all';
+  var flag = 0;
+
+  for (var i=0;i<elist.length;i++){
+    if (cpage.includes(elist[i])){
+      flag++;
+    }
+  }
+
+  if ((epage ==='all')&&(flag == 0)){
+    butterfly_footer_beautify_injector_config();
+  }
+  else if (epage === cpage){
+    butterfly_footer_beautify_injector_config();
+  }
+  </script><script async src="/js/footer-runtime.js?v=20260509"></script><script async src="//at.alicdn.com/t/font_2032782_8d5kxvn09md.js"></script><div class="js-pjax"><script async="async">var arr = document.getElementsByClassName('recent-post-item');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '1s');
+    arr[i].setAttribute('data-wow-delay', '1s');
+    arr[i].setAttribute('data-wow-offset', '100');
+    arr[i].setAttribute('data-wow-iteration', '1');
+  }</script><script async="async">var arr = document.getElementsByClassName('card-widget');
+for(var i = 0;i<arr.length;i++){
+    arr[i].classList.add('wow');
+    arr[i].classList.add('animate__zoomIn');
+    arr[i].setAttribute('data-wow-duration', '');
+    arr[i].setAttribute('data-wow-delay', '');
+    arr[i].setAttribute('data-wow-offset', '');
+    arr[i].setAttribute('data-wow-iteration', '');
+  }</script></div><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow.min.js"></script><script defer src="https://npm.elemecdn.com/hexo-butterfly-wowjs/lib/wow_init.js"></script><script data-pjax src="https://npm.elemecdn.com/hexo-filter-gitcalendar/lib/gitcalendar.js"></script><script data-pjax>
+  function gitcalendar_injector_config(){
+      var parent_div_git = document.getElementById('gitZone');
+      var item_html = '<div class="recent-post-item" id="gitcalendarBar" style="width:100%;height:auto;padding:10px;"><style>#git_container{min-height: 280px}@media screen and (max-width:650px) {#git_container{min-height: 0px}}</style><div id="git_loading" style="width:10%;height:100%;margin:0 auto;display: block;"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 50" style="enable-background:new 0 0 50 50" xml:space="preserve"><path fill="#d0d0d0" d="M25.251,6.461c-10.318,0-18.683,8.365-18.683,18.683h4.068c0-8.071,6.543-14.615,14.615-14.615V6.461z" transform="rotate(275.098 25 25)"><animatetransform attributeType="xml" attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.6s" repeatCount="indefinite"></animatetransform></path></svg><style>#git_container{display: none;}</style></div><div id="git_container"></div></div>';
+      parent_div_git.insertAdjacentHTML("afterbegin",item_html)
+      console.log('已挂载gitcalendar')
+      }
+
+    if( document.getElementById('gitZone') && (location.pathname ==='/about/'|| '/about/' ==='all')){
+        gitcalendar_injector_config()
+        GitCalendarInit("https://gh-calendar.rschristian.dev/user/Ghib6",['#d9e0df', '#c6e0dc', '#a8dcd4', '#9adcd2', '#89ded1', '#77e0d0', '#5fdecb', '#47dcc6', '#39dcc3', '#1fdabe', '#00dab9'],'Ghib6')
+    }
+  </script><!-- hexo injector body_end end --><script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"/live2dw/assets/wanko.model.json"},"display":{"position":"left","width":150,"height":300},"mobile":{"show":false},"log":false});</script></body></html>
